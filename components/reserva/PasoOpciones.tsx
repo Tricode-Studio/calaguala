@@ -1,7 +1,7 @@
 'use client';
 
 import { formatoLargo, noches } from '@/lib/fechas';
-import { textoPrecio } from '@/lib/precio';
+import { textoPrecioSegun } from '@/lib/precio';
 import type { EstadoDisponibilidad } from '@/lib/types';
 import { linkWhatsApp } from '@/lib/whatsapp';
 import { useFlujoReserva } from './FlujoReservaContext';
@@ -63,7 +63,7 @@ export function PasoOpciones() {
                     <span className="block text-paso">Capacidad máxima: {a!.capacidad}</span>
                   ) : null}
                 </span>
-                <span className="text-right text-paso font-semibold text-eucalipto">{textoPrecio(a!)}</span>
+                <span className="text-right text-paso font-semibold text-eucalipto">{textoPrecioSegun(a!, Number(s.cantidadPersonas))}</span>
               </label>
             );
           })}

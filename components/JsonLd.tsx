@@ -49,11 +49,16 @@ export function JsonLd({
       name: i.titulo,
       value: true,
     })),
-    makesOffer: alojamientos.map((a) => ({
-      '@type': 'Offer',
-      name: a.nombre,
-      ...(a.precio ? { price: a.precio, priceCurrency: 'UYU' } : {}),
-    })),
+    makesOffer: alojamientos.flatMap((a) => [
+      {
+        '@type': 'Offer',
+        name: a.nombre,
+        ...(a.precio ? { price: a.precio, priceCurrency: 'UYU' } : {}),
+      },
+      ...(a.precioPareja && a.precioPareja > 0
+        ? [{ '@type': 'Offer', name: `${a.nombre} (2 personas)`, price: a.precioPareja, priceCurrency: 'UYU' }]
+        : []),
+    ]),
   };
   const preguntas = faq
     .map((f) => ({ q: f.pregunta.trim(), a: sinHtml(f.respuesta) }))

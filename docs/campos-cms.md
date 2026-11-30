@@ -26,6 +26,7 @@ Guía para editar el contenido del sitio de Calaguala desde Tricode CMS. Está o
 | 4 · Opciones de alojamiento | Título | Portada | `alojamientotitulo` | **Nuevo** |
 | 4 · Opciones de alojamiento | Texto bajo el título | Portada | `alojamientobajada` | **Nuevo** |
 | 4 · Opciones de alojamiento | Cada tarjeta: nombre, descripción, precio, fotos, qué incluye | Alojamientos | `nombre`, `descripcion`, `precio`, `fotos`, `incluye`, `caracteristicas`… | Ya existía |
+| 4 · Opciones de alojamiento | Precio para 2 personas (ej. pareja en la parcela) | Alojamientos | `preciopareja` | **Nuevo** |
 | 4 · Opciones de alojamiento | Fotos de cada variante (ej. colores de carpa) | Unidades | `foto` | Ya existía |
 | 5 · Espacios | Título | Portada | `espaciostitulo` | **Nuevo** |
 | 5 · Espacios | Texto bajo el título (opcional) | Portada | `espaciosbajada` | **Nuevo** |
@@ -437,6 +438,14 @@ Para aplicar después al perfil del CMS.
     "group": "12 · Página «Solicitá tu reserva»",
     "help": "Se ve debajo del título del formulario de reserva.",
     "example": "Camping & Glamping en La Paloma, a pocos pasos de Playa Anaconda."
+  },
+  {
+    "collection": "alojamientos",
+    "key": "preciopareja",
+    "label": "Precio para 2 personas (pareja)",
+    "type": "number",
+    "help": "Precio TOTAL por noche si vienen 2 personas (ej. 1100). El campo «Precio» queda como el de 1 persona. Vacío = no se muestra precio de pareja.",
+    "example": "1100"
   }
 ]
 ```

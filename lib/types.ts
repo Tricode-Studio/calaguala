@@ -25,6 +25,8 @@ export interface Alojamiento {
   incluye: string[];
   /** NUMBER. `null` = campo vacío en el CMS → la UI muestra "Tarifa a consultar". */
   precio: number | null;
+  /** NUMBER. Precio total por noche para 2 personas (ej. pareja en la parcela). `null` = no aplica. */
+  precioPareja?: number | null;
   precioUnidad: string;
   fotos: string[];
   orden: number;

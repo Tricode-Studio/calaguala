@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { altDe } from '@/lib/alt';
-import { textoPrecio } from '@/lib/precio';
+import { textoPrecio, textoPrecioPareja } from '@/lib/precio';
 import type { Alojamiento, Extensiones } from '@/lib/types';
 import { SelectorVariantes } from './SelectorVariantes';
 import { GaleriaMarco } from './ui/GaleriaMarco';
@@ -10,6 +10,7 @@ import { RichText } from './ui/RichText';
 export function AlojamientoCard({ alojamiento: a, ext }: { alojamiento: Alojamiento; ext: Extensiones }) {
   const idTitulo = `aloj-${a.slug}`;
   const fotos = a.fotos.map((src) => ({ src, alt: '' }));
+  const pareja = textoPrecioPareja(a);
   return (
     <article aria-labelledby={idTitulo} className="flex h-full flex-col">
       {a.variantes?.length ? (
@@ -31,8 +32,16 @@ export function AlojamientoCard({ alojamiento: a, ext }: { alojamiento: Alojamie
       <h3 id={idTitulo} className="mt-5">{a.nombre}</h3>
       <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-tinta-suave">
         <span>{a.etiquetaCapacidad ?? (a.capacidad === 1 ? 'Para 1 persona' : `Hasta ${a.capacidad} personas`)}</span>
-        <span className="font-semibold text-eucalipto">{textoPrecio(a)}</span>
+        {pareja ? null : <span className="font-semibold text-eucalipto">{textoPrecio(a)}</span>}
       </p>
+      {pareja ? (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt className="text-tinta-suave">1 persona</dt>
+          <dd className="font-semibold text-eucalipto">{textoPrecio(a)}</dd>
+          <dt className="text-tinta-suave">Pareja (2 personas)</dt>
+          <dd className="font-semibold text-eucalipto">{pareja}</dd>
+        </dl>
+      ) : null}
       <RichText html={a.descripcion} className="mt-4" />
 
 
