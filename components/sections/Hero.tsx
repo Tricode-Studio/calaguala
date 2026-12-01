@@ -41,8 +41,6 @@ export function Hero({ hero, alt }: { hero: HeroConfig; alt: string }) {
         />
       </picture>
       {hero.videoFondo ? <HeroVideo src={hero.videoFondo} poster={opt(hero.imagenFondo, 1920)} /> : null}
-      {/* Velo para legibilidad del texto sobre la foto (contraste AA) */}
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-mar/95 from-10% via-mar/55 via-45% to-transparent to-80% md:via-mar/40 md:via-35% md:to-58%" />
 
       <div className="contenedor pb-16 pt-32 md:pb-24">
         <h1 id="titulo-principal" className="text-h1 text-cal">
