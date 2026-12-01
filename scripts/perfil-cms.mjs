@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 /**
  * Aplica al perfil del espacio "calaguala" en Tricode CMS:
- *   (a) los campos editables nuevos de `portada` y `ubicacion-contacto`
- *       (se leen del bloque JSON al final de docs/campos-cms.md), y
+ *   (a) los campos editables nuevos de `portada`, `ubicacion-contacto`,
+ *       `alojamientos` y `reservas` (se leen del bloque JSON al final de
+ *       docs/campos-cms.md; un campo puede declarar `private`, `options` y
+ *       `optionLabels`),
  *   (b) los avisos por correo de reservas (notifyOnCreate, aviso de "cancelada"
- *       al huésped y contactEmail del admin).
+ *       al huésped y contactEmail del admin), y
+ *   (c) el saldo de cada reserva contra Finanzas del CMS
+ *       (`presentationOptions.balance`: total, moneda y estado que la cierra).
  *
  * Por defecto es DRY-RUN: lee el perfil actual y muestra qué cambiaría, sin
  * escribir nada. Solo con --aplicar hace el PUT (con respaldo previo y
@@ -42,6 +46,19 @@ const TIPOS_VALIDOS = new Set([
   'phone', 'url', 'select', 'json', 'relation', 'image', 'file',
 ]);
 
+/**
+ * Saldo de la reserva contra Finanzas del CMS (docs/finanzas-plan.md del CMS):
+ * el total acordado, su moneda y el estado que cierra la reserva (cancelada:
+ * no se muestra "Falta"). Los tres campos tienen que ser privados: el total
+ * que se le cobra a un huésped no puede salir por la API pública del sitio.
+ */
+const BALANCE_RESERVAS = {
+  totalField: 'montototal',
+  currencyField: 'moneda',
+  statusField: 'estado',
+  closedStatuses: ['cancelada'],
+};
+
 // ── Núcleo puro (sin I/O) ───────────────────────────────────────────────────
 
 /** Extrae el array JSON de campos nuevos del markdown (último bloque ```json). */
@@ -62,8 +79,25 @@ function validarCampoNuevo(c) {
   if (!c.label || c.label.length > MAX_LABEL) problemas.push(`label vacía o de más de ${MAX_LABEL} caracteres`);
   if (c.help && c.help.length > MAX_DESCRIPCION) problemas.push(`help de más de ${MAX_DESCRIPCION} caracteres`);
   if (c.group && c.group.length > MAX_GRUPO) problemas.push(`group de más de ${MAX_GRUPO} caracteres`);
+  if (c.private !== undefined && typeof c.private !== 'boolean') problemas.push('private tiene que ser true o false');
+  if (c.options !== undefined) {
+    if (c.type !== 'select') problemas.push('options solo vale en un campo select');
+    else if (!Array.isArray(c.options) || !c.options.length || !c.options.every((o) => typeof o === 'string' && o.trim()))
+      problemas.push('options tiene que ser una lista de textos');
+  } else if (c.type === 'select') {
+    problemas.push('un campo select necesita options');
+  }
+  if (c.optionLabels !== undefined) {
+    const valores = new Set(Array.isArray(c.options) ? c.options : []);
+    if (!c.optionLabels || typeof c.optionLabels !== 'object' || Array.isArray(c.optionLabels))
+      problemas.push('optionLabels tiene que ser un objeto { opción: etiqueta }');
+    else if (Object.keys(c.optionLabels).some((k) => !valores.has(k)))
+      problemas.push('optionLabels nombra una opción que no está en options');
+  }
   return problemas.map((p) => `Campo ${c?.collection}/${c?.key}: ${p}`);
 }
+
+const mismoJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** La página custom de una colección: por `slug` de la página, o por contentTypeSlug. */
 function buscarPagina(perfil, slug) {
@@ -89,6 +123,7 @@ export function fusionarPerfil(perfil, opciones = {}) {
     contactEmail = EMAIL_ADMIN,
     forzarEmail = false,
     slugReservas = SLUG_RESERVAS,
+    balance = BALANCE_RESERVAS,
   } = opciones;
   const original = structuredClone(perfil);
   const nuevo = structuredClone(perfil);
@@ -148,7 +183,7 @@ export function fusionarPerfil(perfil, opciones = {}) {
     }
   }
 
-  // 3) Campos nuevos en portada y ubicacion-contacto.
+  // 3) Campos nuevos (portada, ubicacion-contacto, alojamientos, reservas).
   for (const c of campos) errores.push(...validarCampoNuevo(c));
   const porColeccion = new Map();
   for (const c of campos) {
@@ -172,6 +207,12 @@ export function fusionarPerfil(perfil, opciones = {}) {
     const salteados = [];
     for (const c of lista) {
       if (existentes.has(c.key)) {
+        // Un campo que tiene que ser privado y ya existe público no se toca
+        // en silencio: se frena, porque ese dato ya puede estar saliendo.
+        const previo = esquema.fields.find((f) => f.key === c.key);
+        if (c.private === true && previo?.private !== true) {
+          errores.push(`Campo ${coleccion}/${c.key}: ya existe y no es privado. Marcalo privado a mano (o revisá) antes de seguir.`);
+        }
         salteados.push(c.key);
         continue;
       }
@@ -184,6 +225,9 @@ export function fusionarPerfil(perfil, opciones = {}) {
         unique: false,
         ...(c.help ? { description: c.help } : {}),
         ...(c.group ? { group: c.group, groupLabel: c.group } : {}),
+        ...(c.private === true ? { private: true } : {}),
+        ...(Array.isArray(c.options) ? { options: [...c.options] } : {}),
+        ...(c.optionLabels ? { optionLabels: { ...c.optionLabels } } : {}),
         order: orden,
       };
       esquema.fields.push(campo);
@@ -197,6 +241,42 @@ export function fusionarPerfil(perfil, opciones = {}) {
     }
     if (agregados.length) cambios.push(`${coleccion}: agrega ${agregados.length} campos: ${agregados.join(', ')}`);
     if (salteados.length) cambios.push(`(${coleccion}: ya existían ${salteados.length}: ${salteados.join(', ')})`.replace(/^/, '~'));
+  }
+
+  // 4) Saldo de la reserva (presentationOptions.balance). Va después de los
+  //    campos: el total y la moneda tienen que existir y ser privados.
+  if (balance) {
+    const rb = buscarPagina(nuevo, slugReservas);
+    if (!rb.error) {
+      const pagina = rb.pagina;
+      const camposReserva = Array.isArray(pagina.dataSchema?.fields) ? pagina.dataSchema.fields : [];
+      const porClave = new Map(camposReserva.map((f) => [f?.key, f]));
+      for (const clave of [balance.totalField, balance.currencyField]) {
+        const campo = porClave.get(clave);
+        if (!campo) errores.push(`Saldo de reservas: falta el campo "${clave}".`);
+        else if (campo.private !== true) errores.push(`Saldo de reservas: el campo "${clave}" tiene que ser privado.`);
+      }
+      if (porClave.get(balance.totalField) && porClave.get(balance.totalField).type !== 'number') {
+        errores.push(`Saldo de reservas: "${balance.totalField}" tiene que ser un campo number.`);
+      }
+      const estados = Array.isArray(pagina.workflow?.states) ? pagina.workflow.states.map((s) => s?.key) : [];
+      if (pagina.workflow?.field !== balance.statusField) {
+        errores.push(`Saldo de reservas: el estado de la reserva no es "${balance.statusField}" (es "${pagina.workflow?.field ?? '—'}").`);
+      }
+      for (const cerrado of balance.closedStatuses ?? []) {
+        if (!estados.includes(cerrado)) errores.push(`Saldo de reservas: "${cerrado}" no es un estado del workflow (${estados.join(', ')}).`);
+      }
+      // El estado lo crea el CMS y hereda la privacidad de la página: alcanza
+      // con que todos sus campos sean privados.
+      if (!camposReserva.every((f) => f?.private === true)) {
+        errores.push('Saldo de reservas: hay campos de reservas que no son privados, así que el estado saldría por la API pública.');
+      }
+      const actualBalance = pagina.presentationOptions?.balance;
+      if (!mismoJson(actualBalance, balance)) {
+        cambios.push(`reservas: saldo ${actualBalance ? JSON.stringify(actualBalance) : '(sin saldo)'} → ${JSON.stringify(balance)}`);
+        pagina.presentationOptions = { ...(pagina.presentationOptions ?? {}), balance: structuredClone(balance) };
+      }
+    }
   }
 
   // Las líneas "~(...)" son informativas: no cuentan como cambio real.

@@ -239,6 +239,8 @@ Se agregan a mano en el perfil de cada colección (o aplicando el JSON del final
 
 Para aplicar después al perfil del CMS.
 
+Los dos de `reservas` (`montototal` y `moneda`) son **privados** (`"private": true`): no salen por la API pública del sitio. Con ellos la ficha de cada reserva muestra Total, Pagado y Falta contra Finanzas del CMS; el script además declara ese saldo en la página de reservas (total, moneda y que una reserva *cancelada* no muestra «Falta»).
+
 ```json
 [
   {
@@ -446,6 +448,28 @@ Para aplicar después al perfil del CMS.
     "type": "number",
     "help": "Precio TOTAL por noche si vienen 2 personas (ej. 1100). El campo «Precio» queda como el de 1 persona. Vacío = no se muestra precio de pareja.",
     "example": "1100"
+  },
+  {
+    "collection": "reservas",
+    "key": "montototal",
+    "label": "Total a pagar",
+    "type": "number",
+    "group": "Pago",
+    "private": true,
+    "help": "Lo acordado por la estadía. Con esto la ficha muestra cuánto falta cobrar (Finanzas). No sale en el sitio.",
+    "example": "4500"
+  },
+  {
+    "collection": "reservas",
+    "key": "moneda",
+    "label": "Moneda del total",
+    "type": "select",
+    "group": "Pago",
+    "private": true,
+    "options": ["USD", "UYU"],
+    "optionLabels": { "USD": "Dólares", "UYU": "Pesos" },
+    "help": "En qué moneda está el total: pesos o dólares. «Falta» se muestra en esta moneda.",
+    "example": "UYU"
   }
 ]
 ```
