@@ -239,7 +239,7 @@ Se agregan a mano en el perfil de cada colección (o aplicando el JSON del final
 
 Para aplicar después al perfil del CMS.
 
-Los dos de `reservas` (`montototal` y `moneda`) son **privados** (`"private": true`): no salen por la API pública del sitio. Con ellos la ficha de cada reserva muestra Total, Pagado y Falta contra Finanzas del CMS; el script además declara ese saldo en la página de reservas (total, moneda y que una reserva *cancelada* no muestra «Falta»).
+Los dos de `reservas` (`montototal` y `moneda`) son **privados** (`"private": true`): no salen por la API pública del sitio. Con ellos la ficha de cada reserva muestra Total, Pagado y Falta contra Finanzas del CMS; el script además declara ese saldo en la página de reservas (total, moneda y que una reserva *cancelada* o *sin lugar* no muestra «Falta»).
 
 ```json
 [

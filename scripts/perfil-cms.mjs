@@ -48,15 +48,15 @@ const TIPOS_VALIDOS = new Set([
 
 /**
  * Saldo de la reserva contra Finanzas del CMS (docs/finanzas-plan.md del CMS):
- * el total acordado, su moneda y el estado que cierra la reserva (cancelada:
- * no se muestra "Falta"). Los tres campos tienen que ser privados: el total
+ * el total acordado, su moneda y los estados que cierran la reserva (cancelada
+ * y rechazada, "Sin lugar": no se muestra "Falta"). Los tres campos tienen que ser privados: el total
  * que se le cobra a un huésped no puede salir por la API pública del sitio.
  */
 const BALANCE_RESERVAS = {
   totalField: 'montototal',
   currencyField: 'moneda',
   statusField: 'estado',
-  closedStatuses: ['cancelada'],
+  closedStatuses: ['cancelada', 'rechazada'],
 };
 
 // ── Núcleo puro (sin I/O) ───────────────────────────────────────────────────
