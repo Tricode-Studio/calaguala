@@ -9,8 +9,8 @@ export function Introduccion({ intro, ext }: { intro: TIntro; ext: Extensiones }
   return (
     <section id="introduccion" aria-labelledby="h-introduccion" className="seccion sobre-oscuro relative isolate overflow-hidden text-cal">
       {/* El fondo lo controla el campo `introimagen` de la colección `portada` del
-          CMS (respaldo local en lib/data.ts). Foto de fondo decorativa. El velo oscuro mantiene legible el texto claro:
-          la foto tiene cielo claro y mar oscuro, sin él no se leería. */}
+          CMS (respaldo local en lib/data.ts). Foto de fondo decorativa. Sin velo (a pedido): si cuesta leer el texto,
+          volver a poner un degradado o una sombra en el texto. */}
       <Image
         src={intro.imagenApoyo}
         alt=""
@@ -19,7 +19,6 @@ export function Introduccion({ intro, ext }: { intro: TIntro; ext: Extensiones }
         sizes="100vw"
         className="-z-20 object-cover object-center"
       />
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-b from-black/62 via-black/55 to-black/30 md:bg-gradient-to-r md:from-black/62 md:from-30% md:via-black/45 md:via-55% md:to-transparent md:to-72%" />
       <div className="contenedor grid gap-12 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start">
         <div>
           <h2 id="h-introduccion" className="text-cal">{titulo}</h2>
