@@ -1,11 +1,11 @@
 'use client';
 
 import { formatoLargo, noches } from '@/lib/fechas';
-import { textoPrecioSegun } from '@/lib/precio';
 import type { EstadoDisponibilidad } from '@/lib/types';
 import { linkWhatsApp } from '@/lib/whatsapp';
 import { useFlujoReserva } from './FlujoReservaContext';
 import { mensajeSolicitud } from './mensaje';
+import { PrecioFechas } from './PrecioFechas';
 
 const TEXTO_ESTADO: Record<EstadoDisponibilidad, string> = {
   disponible: 'Disponible para esas fechas',
@@ -63,7 +63,7 @@ export function PasoOpciones() {
                     <span className="block text-paso">Capacidad máxima: {a!.capacidad}</span>
                   ) : null}
                 </span>
-                <span className="text-right text-paso font-semibold text-eucalipto">{textoPrecioSegun(a!, Number(s.cantidadPersonas))}</span>
+                <PrecioFechas alojamiento={a!} llegada={s.fechaLlegada} salida={s.fechaSalida} personas={Number(s.cantidadPersonas)} className="max-w-[14rem] text-right" />
               </label>
             );
           })}

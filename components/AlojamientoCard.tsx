@@ -42,6 +42,11 @@ export function AlojamientoCard({ alojamiento: a, ext }: { alojamiento: Alojamie
           <dd className="font-semibold text-eucalipto">{pareja}</dd>
         </dl>
       ) : null}
+      {a.tarifas?.length ? (
+        <p className="mt-2 text-paso text-tinta-suave">
+          El precio cambia según la fecha: elegí tus días en «Consultar disponibilidad» para verlo.
+        </p>
+      ) : null}
       <RichText html={a.descripcion} className="mt-4" />
 
 

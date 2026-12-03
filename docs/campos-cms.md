@@ -235,6 +235,16 @@ Se agregan a mano en el perfil de cada colección (o aplicando el JSON del final
 5. En los campos «uno por línea» (qué traer, normas, pasos para reservar) cada línea es un ítem; no hace falta usar viñetas ni números.
 6. Si cambiás una foto y «se cambia otra», revisá en qué campo la cargaste usando la tabla de arriba.
 
+### Precios por fecha (colección `tarifas`)
+
+La crea `node scripts/perfil-tarifas.mjs --aplicar` (mismo uso del token que `perfil-cms.mjs`). Cada entrada es un precio para un alojamiento entre dos fechas: **nombre**, **alojamiento**, **desde** (primera noche), **hasta** (última noche incluida), **precio** por noche y, solo en la parcela, **precio para 2 personas**. La entrada tiene que quedar **publicada**.
+
+- Fuera de esos rangos vale el precio cargado en *Alojamientos*.
+- Si dos rangos se pisan, gana el más corto (ej.: «Carnaval» dentro de «Febrero»).
+- En la parcela hay que completar los dos precios en cada rango.
+- El sitio lee como máximo 48 entradas: despublicar las de temporadas pasadas.
+- El visitante ve el precio en *Consultar disponibilidad* al elegir las fechas; los cambios tardan hasta 5 minutos.
+
 ## 4. Campos nuevos en formato JSON
 
 Para aplicar después al perfil del CMS.

@@ -28,8 +28,21 @@ export interface Alojamiento {
   /** NUMBER. Precio total por noche para 2 personas (ej. pareja en la parcela). `null` = no aplica. */
   precioPareja?: number | null;
   precioUnidad: string;
+  /** Precios por fecha vigentes o futuros. Reemplazan a `precio`/`precioPareja` en esas noches. */
+  tarifas?: Tarifa[];
   fotos: string[];
   orden: number;
+}
+
+export interface Tarifa {
+  id: string;
+  nombre: string;
+  /** Primera noche, YYYY-MM-DD. */
+  desde: string;
+  /** Última noche incluida, YYYY-MM-DD. */
+  hasta: string;
+  precio: number | null;
+  precioPareja: number | null;
 }
 
 export interface PreguntaFrecuente {

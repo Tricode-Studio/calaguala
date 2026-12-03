@@ -254,14 +254,14 @@ export function validarDefiniciones(paginas = PAGINAS) {
   return errores;
 }
 
-function paginaCustom(def, orden) {
+export function paginaCustom(def, orden) {
   return {
     key: `custom:${def.slug}`,
     slug: def.slug,
     label: def.label,
     singularLabel: def.singularLabel,
     description: def.description,
-    group: 'contenido',
+    group: def.group ?? 'contenido',
     icon: def.icon,
     template: def.template,
     audience: 'BOTH',
@@ -276,6 +276,7 @@ function paginaCustom(def, orden) {
         required: c.required === true,
         unique: false,
         ...(c.options ? { options: c.options } : {}),
+        ...(c.relation ? { relation: c.relation } : {}),
         ...(c.optionLabels ? { optionLabels: c.optionLabels } : {}),
         ...(c.help ? { description: c.help } : {}),
         ...(c.group ? { group: c.group, groupLabel: c.group } : {}),
@@ -338,9 +339,9 @@ export function fusionarPerfil(perfil) {
 
 // ── I/O ─────────────────────────────────────────────────────────────────────
 
-class ErrorApi extends Error {}
+export class ErrorApi extends Error {}
 
-function leerArgs(argv) {
+export function leerArgs(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -356,7 +357,7 @@ function leerArgs(argv) {
   return out;
 }
 
-async function api(base, token, ruta, { metodo = 'GET', json } = {}) {
+export async function api(base, token, ruta, { metodo = 'GET', json } = {}) {
   let res;
   try {
     res = await fetch(`${base}${ruta}`, {
@@ -378,16 +379,16 @@ async function api(base, token, ruta, { metodo = 'GET', json } = {}) {
   return cuerpo;
 }
 
-const perfilDe = (p) => (p && typeof p === 'object' && p.profile ? p.profile : p ?? {});
+export const perfilDe = (p) => (p && typeof p === 'object' && p.profile ? p.profile : p ?? {});
 const listaDe = (j) => (Array.isArray(j) ? j : j?.items ?? j?.data ?? []);
 
-function sello() {
+export function sello() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-async function confirmar(pregunta, automatico) {
+export async function confirmar(pregunta, automatico) {
   if (automatico) return true;
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const r = (await rl.question(`${pregunta} Escribí "si" para continuar: `)).trim().toLowerCase();

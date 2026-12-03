@@ -12,6 +12,7 @@ import 'server-only';
 import { cache } from 'react';
 import { z } from 'zod';
 import * as local from './data';
+import { hoyISO } from './fechas';
 import { iconoPalomaValido } from './iconos-paloma';
 import type {
   Alojamiento,
@@ -206,6 +207,21 @@ const unidadCms = base.extend({
   orden: numero.default(0),
 });
 
+/** Fecha del CMS: llega como YYYY-MM-DD o con hora. */
+const fechaCms = z
+  .string()
+  .transform((v) => v.slice(0, 10))
+  .pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/));
+
+const tarifaCms = base.extend({
+  nombre: texto,
+  alojamiento: z.string().min(1),
+  desde: fechaCms,
+  hasta: fechaCms,
+  precio: numeroOpc,
+  preciopareja: numeroOpc,
+});
+
 const faqCms = base.extend({ pregunta: texto, respuesta: texto, orden: numero.default(0) });
 
 const recomendacionCms = base.extend({
@@ -289,10 +305,19 @@ const contactoCms = z.object({
 
 // ── API pública del módulo ─────────────────────────────────────────────────
 async function alojamientosConOrigen(): Promise<{ items: Alojamiento[]; origen: Origen }> {
-  const [cms, unidades] = await Promise.all([
+  const [cms, unidades, tarifas] = await Promise.all([
     coleccion('alojamientos', alojamientoCms),
     coleccion('unidades', unidadCms),
+    coleccion('tarifas', tarifaCms),
   ]);
+  if (tarifas && tarifas.length >= LIMITE_PUBLICO) {
+    console.warn(`[cms] "tarifas" llegó al máximo de ${LIMITE_PUBLICO}: puede faltar alguna. Despublicá las fechas pasadas.`);
+  }
+  const hoy = hoyISO();
+  const vigentes = (tarifas ?? []).filter((t) => {
+    if (t.desde > t.hasta) console.warn(`[cms] tarifa "${t.nombre}" descartada: «desde» es posterior a «hasta».`);
+    return t.desde <= t.hasta && t.hasta >= hoy;
+  });
   if (!cms) return { items: local.alojamientos, origen: 'local' };
   const items = cms.map((a): Alojamiento => {
     const variantes = (unidades ?? [])
@@ -319,6 +344,16 @@ async function alojamientosConOrigen(): Promise<{ items: Alojamiento[]; origen: 
       precio: a.precio ?? null,
       precioPareja: a.preciopareja ?? null,
       precioUnidad: a.preciounidad || 'por noche',
+      tarifas: vigentes
+        .filter((t) => t.alojamiento === a.id)
+        .map((t) => ({
+          id: t.id,
+          nombre: t.nombre,
+          desde: t.desde,
+          hasta: t.hasta,
+          precio: t.precio ?? null,
+          precioPareja: t.preciopareja ?? null,
+        })),
       fotos: a.fotos,
       orden: a.orden,
     };

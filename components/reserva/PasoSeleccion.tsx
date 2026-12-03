@@ -5,6 +5,7 @@ import { hoyISO, sumarDias } from '@/lib/fechas';
 import { MAX_PERSONAS, seleccionSchema } from '@/lib/schemas';
 import type { RespuestaDisponibilidad } from '@/lib/types';
 import { Campo } from './Campo';
+import { PrecioFechas } from './PrecioFechas';
 import { useFlujoReserva } from './FlujoReservaContext';
 import { useValidacion } from './useValidacion';
 
@@ -15,6 +16,7 @@ export function PasoSeleccion() {
   const [cargando, setCargando] = useState(false);
   const [errorRed, setErrorRed] = useState<string | null>(null);
   const hoy = hoyISO();
+  const hayFechas = Boolean(s.fechaLlegada >= hoy && s.fechaSalida > s.fechaLlegada);
 
   const set = (campo: keyof typeof s) => (valor: string) => dispatch({ tipo: 'seleccion', campo, valor });
   const personas = Number(s.cantidadPersonas) || 0;
@@ -87,10 +89,16 @@ export function PasoSeleccion() {
                   {a.capacidad === 1 ? '1 persona' : `Hasta ${a.capacidad} personas`}
                   {noEntra ? ' · no alcanza para tu grupo' : ''}
                 </span>
+                {hayFechas && !noEntra && personas >= 1 ? (
+                  <PrecioFechas alojamiento={a} llegada={s.fechaLlegada} salida={s.fechaSalida} personas={personas} className="mt-1" />
+                ) : null}
               </label>
             );
           })}
         </div>
+        <p className="mt-2 text-paso text-tinta-suave" aria-live="polite">
+          {hayFechas ? 'Precios para tus fechas. El equipo te los confirma al revisar la solicitud.' : 'Elegí llegada y salida para ver el precio.'}
+        </p>
         {v.errorDe('tipoAlojamientoId') ? <p id="sel-tipo-error" className="mensaje-error" role="alert">{v.errorDe('tipoAlojamientoId')}</p> : null}
       </fieldset>
 
