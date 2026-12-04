@@ -1,5 +1,6 @@
 import type { Idioma } from './i18n/idioma';
 
+const LOCALE: Record<Idioma, string> = { es: 'es-UY', en: 'en-GB', pt: 'pt-BR' };
 const ZONA = 'America/Montevideo';
 
 /** Fecha de hoy en Uruguay, formato YYYY-MM-DD (igual en server y cliente). */
@@ -19,7 +20,7 @@ export function noches(llegada: string, salida: string): number {
 }
 
 export function formatoLargo(iso: string, idioma: Idioma = 'es'): string {
-  return new Intl.DateTimeFormat(idioma === 'en' ? 'en-GB' : 'es-UY', {
+  return new Intl.DateTimeFormat(LOCALE[idioma], {
     weekday: 'short',
     day: 'numeric',
     month: 'long',

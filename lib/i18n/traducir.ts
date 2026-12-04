@@ -1,10 +1,10 @@
 /**
  * Traducción del contenido editable (CMS o lib/data.ts).
  *
- * El CMS guarda solo español. Las traducciones viven en `en-contenido.json`,
- * emparejadas por el TEXTO español: si alguien cambia un texto en el CMS, la
- * versión en inglés muestra el texto nuevo en español hasta que se agregue su
- * traducción (`node scripts/revisar-ingles.mjs` lista las que faltan).
+ * El CMS guarda solo español. Las traducciones viven en `en-contenido.json` y
+ * `pt-contenido.json`, emparejadas por el TEXTO español: si alguien cambia un
+ * texto en el CMS, las otras versiones muestran el texto nuevo en español hasta
+ * que se agregue su traducción (`node scripts/revisar-traducciones.mjs` las lista).
  *
  * Se traduce al armar la página; lib/cms.ts sigue devolviendo español. Nunca se
  * traducen slugs, ids, íconos ni tipos: el código depende de ellos.
@@ -19,10 +19,11 @@ import type {
   Recomendacion,
   SeccionId,
 } from '../types';
-import traducciones from './en-contenido.json';
+import en from './en-contenido.json';
 import type { Idioma } from './idioma';
+import pt from './pt-contenido.json';
 
-/** Misma normalización que scripts/revisar-ingles.mjs. */
+/** Misma normalización que scripts/revisar-traducciones.mjs. */
 function clave(s: string): string {
   return s
     .replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, ' ')
@@ -33,33 +34,40 @@ function clave(s: string): string {
     .trim();
 }
 
-const mapa = new Map(Object.entries(traducciones as Record<string, string>));
-const buscar = (s: string) => mapa.get(clave(s));
+type Traductor = (texto: string) => string;
 
-/** Inglés del texto, o el mismo texto si todavía no tiene traducción. */
-function t(texto: string): string {
-  const entero = buscar(texto);
-  if (entero !== undefined) return entero;
-  // Texto de varios párrafos: se traduce cada uno por separado.
-  if (/<[a-z][\s\S]*>/i.test(texto)) {
-    return texto.replace(
-      /<(p|li|h[1-6])(\s[^>]*)?>([\s\S]*?)<\/\1>/gi,
-      (todo, tag: string, attrs: string | undefined, dentro: string) => {
-        const en = buscar(dentro);
-        return en === undefined ? todo : `<${tag}${attrs ?? ''}>${en}</${tag}>`;
-      },
-    );
-  }
-  return texto
-    .split(/(\r?\n)/)
-    .map((parte) => buscar(parte) ?? parte)
-    .join('');
+function crearTraductor(traducciones: Record<string, string>): Traductor {
+  const mapa = new Map(Object.entries(traducciones));
+  const buscar = (s: string) => mapa.get(clave(s));
+
+  /** La traducción, o el mismo texto si todavía no la tiene. */
+  return (texto) => {
+    const entero = buscar(texto);
+    if (entero !== undefined) return entero;
+    // Texto de varios párrafos: se traduce cada uno por separado.
+    if (/<[a-z][\s\S]*>/i.test(texto)) {
+      return texto.replace(
+        /<(p|li|h[1-6])(\s[^>]*)?>([\s\S]*?)<\/\1>/gi,
+        (todo, tag: string, attrs: string | undefined, dentro: string) => {
+          const traducido = buscar(dentro);
+          return traducido === undefined ? todo : `<${tag}${attrs ?? ''}>${traducido}</${tag}>`;
+        },
+      );
+    }
+    return texto
+      .split(/(\r?\n)/)
+      .map((parte) => buscar(parte) ?? parte)
+      .join('');
+  };
 }
 
-const opc = (s: string | undefined) => (s === undefined ? undefined : t(s));
+const TRADUCTORES: Record<Exclude<Idioma, 'es'>, Traductor> = { en: crearTraductor(en), pt: crearTraductor(pt) };
+
+const opc = (t: Traductor, s: string | undefined) => (s === undefined ? undefined : t(s));
 
 export function traducirConfig(c: LandingConfig, idioma: Idioma): LandingConfig {
   if (idioma === 'es') return c;
+  const t = TRADUCTORES[idioma];
   return {
     ...c,
     heroConfig: {
@@ -102,11 +110,12 @@ export function traducirConfig(c: LandingConfig, idioma: Idioma): LandingConfig 
 
 export function traducirAlojamientos(lista: Alojamiento[], idioma: Idioma): Alojamiento[] {
   if (idioma === 'es') return lista;
+  const t = TRADUCTORES[idioma];
   return lista.map((a) => ({
     ...a,
     nombre: t(a.nombre),
     descripcion: t(a.descripcion),
-    etiquetaCapacidad: opc(a.etiquetaCapacidad),
+    etiquetaCapacidad: opc(t, a.etiquetaCapacidad),
     variantes: a.variantes?.map((v) => ({ ...v, nombre: t(v.nombre) })),
     caracteristicas: a.caracteristicas.map(t),
     incluye: a.incluye.map(t),
@@ -116,18 +125,21 @@ export function traducirAlojamientos(lista: Alojamiento[], idioma: Idioma): Aloj
 
 export function traducirPreguntas(lista: PreguntaFrecuente[], idioma: Idioma): PreguntaFrecuente[] {
   if (idioma === 'es') return lista;
+  const t = TRADUCTORES[idioma];
   return lista.map((p) => ({ ...p, pregunta: t(p.pregunta), respuesta: t(p.respuesta) }));
 }
 
 export function traducirRecomendaciones(lista: Recomendacion[], idioma: Idioma): Recomendacion[] {
   if (idioma === 'es') return lista;
+  const t = TRADUCTORES[idioma];
   return lista.map((r) => ({ ...r, nombre: t(r.nombre), descripcion: t(r.descripcion) }));
 }
 
 export function traducirExtensiones(x: Extensiones, idioma: Idioma): Extensiones {
   if (idioma === 'es') return x;
+  const t = TRADUCTORES[idioma];
   const secciones = Object.fromEntries(
-    Object.entries(x.secciones).map(([id, s]) => [id, { titulo: t(s.titulo), bajada: opc(s.bajada) }]),
+    Object.entries(x.secciones).map(([id, s]) => [id, { titulo: t(s.titulo), bajada: opc(t, s.bajada) }]),
   ) as Record<SeccionId, { titulo: string; bajada?: string }>;
   return {
     ...x,
@@ -146,6 +158,7 @@ export function traducirExtensiones(x: Extensiones, idioma: Idioma): Extensiones
 
 export function traducirLaPaloma(p: LaPaloma, idioma: Idioma): LaPaloma {
   if (idioma === 'es') return p;
+  const t = TRADUCTORES[idioma];
   const bloque = <B extends BloqueLaPaloma>(b: B): B => ({ ...b, titulo: t(b.titulo), texto: t(b.texto) });
   return {
     seo: { titulo: t(p.seo.titulo), descripcion: t(p.seo.descripcion) },
@@ -153,7 +166,7 @@ export function traducirLaPaloma(p: LaPaloma, idioma: Idioma): LaPaloma {
     playas: {
       titulo: t(p.playas.titulo),
       intro: t(p.playas.intro),
-      items: p.playas.items.map((i) => ({ ...i, nombre: t(i.nombre), texto: t(i.texto), distancia: opc(i.distancia) })),
+      items: p.playas.items.map((i) => ({ ...i, nombre: t(i.nombre), texto: t(i.texto), distancia: opc(t, i.distancia) })),
     },
     naturaleza: {
       titulo: t(p.naturaleza.titulo),

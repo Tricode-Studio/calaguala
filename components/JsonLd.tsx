@@ -1,4 +1,4 @@
-import { ruta, type Idioma } from '@/lib/i18n/idioma';
+import { CODIGO, IDIOMAS, ruta, type Idioma } from '@/lib/i18n/idioma';
 import type { Alojamiento, Extensiones, LandingConfig, PreguntaFrecuente } from '@/lib/types';
 import { soloDigitos } from '@/lib/whatsapp';
 
@@ -66,7 +66,7 @@ export function JsonLd({
     name: ext.negocio.nombre,
     alternateName: ['Calaguala Camp', 'calagualacamp.com'],
     url: `${SITE_URL}/`,
-    inLanguage: ['es-UY', 'en'],
+    inLanguage: IDIOMAS.map((i) => CODIGO[i]),
   };
   const grafo = preguntas.length
     ? [

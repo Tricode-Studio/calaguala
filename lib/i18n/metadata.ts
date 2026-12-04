@@ -1,7 +1,7 @@
 /** Título, descripción, canonical y versiones por idioma de cada página. */
 import type { Metadata } from 'next';
 import { getLaPaloma, getLandingConfig } from '../cms';
-import { ruta, type Idioma } from './idioma';
+import { CODIGO, IDIOMAS, ruta, type Idioma } from './idioma';
 import { traducirConfig, traducirLaPaloma } from './traducir';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
@@ -9,7 +9,6 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 const SITIO = {
   es: {
     locale: 'es_UY',
-    otroLocale: 'en_US',
     altImagen: 'Calaguala, camping y glamping en La Paloma',
     palabras: [
       'camping La Paloma',
@@ -26,7 +25,6 @@ const SITIO = {
   },
   en: {
     locale: 'en_US',
-    otroLocale: 'es_UY',
     altImagen: 'Calaguala, camping and glamping in La Paloma',
     palabras: [
       'camping La Paloma Uruguay',
@@ -41,13 +39,35 @@ const SITIO = {
         'Check camping and glamping availability in La Paloma, steps from Playa Anaconda, and send your booking request. Our team will review it and get back to you to confirm.',
     },
   },
+  pt: {
+    locale: 'pt_BR',
+    altImagen: 'Calaguala, camping e glamping em La Paloma',
+    palabras: [
+      'camping La Paloma Uruguai',
+      'glamping Uruguai',
+      'camping perto da Playa Anaconda',
+      'onde ficar em La Paloma Rocha',
+      'camping na praia no Uruguai',
+    ],
+    reservar: {
+      titulo: 'Solicite sua reserva em La Paloma',
+      descripcion:
+        'Consulte a disponibilidade de camping e glamping em La Paloma, a poucos passos da Playa Anaconda, e envie sua solicitação de reserva. Nossa equipe analisa e responde para confirmar.',
+    },
+  },
 } as const;
 
-/** `href` es la ruta en español; arma canonical y hreflang de las dos versiones. */
+/** hreflang → ruta, para una página (`href` es la ruta en español). */
+export const versiones = (href: string): Record<string, string> => ({
+  ...Object.fromEntries(IDIOMAS.map((i) => [CODIGO[i], ruta(href, i)])),
+  'x-default': href,
+});
+
+/** Canonical y hreflang de todas las versiones. */
 function alternativas(href: string, idioma: Idioma): Metadata['alternates'] {
   return {
     canonical: ruta(href, idioma),
-    languages: { 'es-UY': href, en: ruta(href, 'en'), 'x-default': href },
+    languages: versiones(href),
   };
 }
 
@@ -57,7 +77,7 @@ function openGraph(href: string, idioma: Idioma, title: string, description: str
   return {
     type: 'website' as const,
     locale: s.locale,
-    alternateLocale: s.otroLocale,
+    alternateLocale: IDIOMAS.filter((i) => i !== idioma).map((i) => SITIO[i].locale),
     siteName: 'Calaguala',
     url: ruta(href, idioma),
     title,

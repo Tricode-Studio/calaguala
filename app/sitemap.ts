@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { ruta } from '@/lib/i18n/idioma';
+import { IDIOMAS, ruta } from '@/lib/i18n/idioma';
+import { versiones } from '@/lib/i18n/metadata';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
@@ -10,9 +11,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { href: '/la-paloma', changeFrequency: 'monthly', priority: 0.6 },
   ] as const;
   const url = (href: string) => (href === '/' ? SITE_URL : `${SITE_URL}${href}`);
-  // Cada página en los dos idiomas, y cada una apunta a ambas versiones.
+  // Cada página en cada idioma, y cada una apunta a todas las versiones.
   return paginas.flatMap(({ href, ...resto }) => {
-    const alternates = { languages: { 'es-UY': url(href), en: url(ruta(href, 'en')) } };
-    return (['es', 'en'] as const).map((idioma) => ({ url: url(ruta(href, idioma)), alternates, ...resto }));
+    const alternates = {
+      languages: Object.fromEntries(Object.entries(versiones(href)).map(([codigo, r]) => [codigo, url(r)])),
+    };
+    return IDIOMAS.map((idioma) => ({ url: url(ruta(href, idioma)), alternates, ...resto }));
   });
 }

@@ -3,7 +3,7 @@ import type { Viewport } from 'next';
 import { VisorFoto } from '@/components/ui/VisorFoto';
 import { CreditoTricode } from '@/components/CreditoTricode';
 import { IdiomaProvider } from '@/lib/i18n/contexto';
-import type { Idioma } from '@/lib/i18n/idioma';
+import { CODIGO, type Idioma } from '@/lib/i18n/idioma';
 import '@/app/globals.css';
 
 // next/font: self-hosting + preload + font-display: swap
@@ -29,7 +29,7 @@ export const viewportSitio: Viewport = {
 /** `<html>` común: cada idioma tiene su layout raíz para declarar su `lang`. */
 export function RaizHtml({ idioma, children }: { idioma: Idioma; children: React.ReactNode }) {
   return (
-    <html lang={idioma} className={`${youngSerif.variable} ${figtree.variable}`}>
+    <html lang={idioma === 'pt' ? CODIGO.pt : idioma} className={`${youngSerif.variable} ${figtree.variable}`}>
       <body>
         <IdiomaProvider idioma={idioma}>
           {children}

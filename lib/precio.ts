@@ -1,5 +1,7 @@
 import type { Idioma } from './i18n/idioma';
 
-/** En inglés sale «UYU 1,100»: un «$» solo se confunde con dólares. */
+const LOCALE: Record<Idioma, string> = { es: 'es-UY', en: 'en-US', pt: 'pt-BR' };
+
+/** Fuera del español sale «UYU»: un «$» solo se confunde con dólares (o reales). */
 export const formatoPesos = (n: number, idioma: Idioma = 'es') =>
-  new Intl.NumberFormat(idioma === 'en' ? 'en-US' : 'es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 }).format(n);
+  new Intl.NumberFormat(LOCALE[idioma], { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 }).format(n);

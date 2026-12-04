@@ -1,9 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createHash } from 'node:crypto';
 import { CmsNoConectadoError, crearSolicitudCms, getAlojamientosParaReserva } from '@/lib/cms';
+import { esIdioma, type Idioma } from '@/lib/i18n/idioma';
 import { textos } from '@/lib/i18n/textos';
 import { erroresPorCampo, schemas } from '@/lib/schemas';
 import type { SolicitudReserva } from '@/lib/types';
+
+const MARCA_IDIOMA: Record<Idioma, string> = {
+  es: '',
+  en: '[Pedido hecho en la web en inglés]',
+  pt: '[Pedido hecho en la web en portugués]',
+};
 
 const MAX_BODY_BYTES = 16 * 1024;
 const LIMITE_POR_VENTANA = 5;
@@ -121,7 +128,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  const idioma = body.idioma === 'en' ? 'en' : 'es';
+  const idioma = esIdioma(body.idioma) ? body.idioma : 'es';
   const parsed = schemas(idioma).solicitudReservaSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -153,8 +160,7 @@ export async function POST(req: NextRequest) {
     ...parsed.data,
     // La marca le avisa al equipo en qué idioma contestar.
     comentarios:
-      [idioma === 'en' ? '[Pedido hecho en la web en inglés]' : '', parsed.data.comentarios].filter(Boolean).join(' ') ||
-      undefined,
+      [MARCA_IDIOMA[idioma], parsed.data.comentarios].filter(Boolean).join(' ') || undefined,
   };
 
   try {

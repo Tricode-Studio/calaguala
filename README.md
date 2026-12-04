@@ -30,18 +30,19 @@ componentes ← app/page.tsx ← lib/cms.ts ──fetch──► Tricode CMS
   que no es el del CMS (URL pegada a mano) se muestran sin optimizar en vez de
   romper la página.
 
-## Español e inglés
+## Idiomas: español, inglés y portugués
 
-El español está en las rutas de siempre y el inglés bajo `/en`. El encabezado
-tiene un botón para cambiar; no hay redirección automática por idioma del navegador.
+El español está en las rutas de siempre, el inglés bajo `/en` y el portugués (de
+Brasil) bajo `/pt`. El encabezado tiene un selector; no hay redirección
+automática por idioma del navegador.
 
-- Textos fijos del sitio: `lib/i18n/textos.ts` (si falta una clave en inglés, no compila).
-- Textos editables (CMS o `lib/data.ts`): `lib/i18n/en-contenido.json`, emparejados
-  por el texto en español. Si se cambia un texto en el CMS, en `/en` se ve el nuevo
-  en español hasta agregar su traducción. Para ver cuáles faltan:
-  `node scripts/revisar-ingles.mjs`.
-- Las solicitudes hechas desde `/en` llegan con «[Pedido hecho en la web en inglés]»
-  en los comentarios.
+- Textos fijos del sitio: `lib/i18n/textos.ts` (si falta una clave, no compila).
+- Textos editables (CMS o `lib/data.ts`): `lib/i18n/en-contenido.json` y
+  `pt-contenido.json`, emparejados por el texto en español. Si se cambia un texto
+  en el CMS, en `/en` y `/pt` se ve el nuevo en español hasta agregar su
+  traducción. Para ver cuáles faltan: `node scripts/revisar-traducciones.mjs`.
+- Las solicitudes hechas desde `/en` o `/pt` llegan con «[Pedido hecho en la web
+  en …]» en los comentarios.
 
 ## Revalidación a demanda (webhook del CMS)
 

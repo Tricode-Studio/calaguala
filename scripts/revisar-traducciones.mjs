@@ -1,11 +1,12 @@
 /**
- * Lista los textos PUBLICADOS en el CMS que no tienen traducción al inglés.
+ * Lista los textos PUBLICADOS en el CMS que no tienen traducción al inglés o al
+ * portugués.
  * Solo lee la API pública (sin token) y no cambia nada.
  *
- *   node scripts/revisar-ingles.mjs
+ *   node scripts/revisar-traducciones.mjs
  *
- * Lo que aparezca acá se ve en español en las páginas /en. Se agrega en
- * lib/i18n/en-contenido.json como "texto en español": "texto en inglés".
+ * Lo que aparezca acá se ve en español en /en o /pt. Se agrega en
+ * lib/i18n/en-contenido.json o pt-contenido.json como "español": "traducción".
  */
 import { readFileSync } from 'node:fs';
 
@@ -48,8 +49,10 @@ const clave = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const traducciones = JSON.parse(readFileSync(new URL('../lib/i18n/en-contenido.json', import.meta.url), 'utf8'));
-const tiene = (s) => Object.hasOwn(traducciones, clave(s));
+const leer = (idioma) => JSON.parse(readFileSync(new URL(`../lib/i18n/${idioma}-contenido.json`, import.meta.url), 'utf8'));
+const TRADUCCIONES = { en: leer('en'), pt: leer('pt') };
+const idiomasSin = (s) => Object.keys(TRADUCCIONES).filter((i) => !Object.hasOwn(TRADUCCIONES[i], clave(s)));
+const tiene = (s) => idiomasSin(s).length === 0;
 
 /** Partes de un valor sin traducir (entero, o párrafo por párrafo / línea por línea). */
 function faltantes(valor) {
@@ -77,7 +80,7 @@ for (const [coleccion, campos] of Object.entries(CAMPOS)) {
       const valor = datos[campo];
       if (typeof valor !== 'string') continue;
       for (const texto of faltantes(valor)) {
-        console.log(`${coleccion} › ${entrada.title ?? entrada.slug} › ${campo}:\n  ${texto}\n`);
+        console.log(`${coleccion} › ${entrada.title ?? entrada.slug} › ${campo} [falta: ${idiomasSin(texto).join(', ')}]:\n  ${texto}\n`);
         total++;
       }
     }

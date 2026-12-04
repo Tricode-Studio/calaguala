@@ -14,7 +14,7 @@ export function AlojamientoCard({ alojamiento: a, ext, idioma }: { alojamiento: 
   const fotos = a.fotos.map((src) => ({ src, alt: '' }));
   // Los precios no se muestran acá: aparecen al elegir las fechas en /reservar.
   // Una etiqueta del CMS que hable de tarifa quedaría suelta sin el número.
-  const etiqueta = a.etiquetaCapacidad && !/tarifa|precio|rate|price/i.test(a.etiquetaCapacidad) ? a.etiquetaCapacidad : null;
+  const etiqueta = a.etiquetaCapacidad && !/tarifa|precio|rate|price|preço/i.test(a.etiquetaCapacidad) ? a.etiquetaCapacidad : null;
   return (
     <article aria-labelledby={idTitulo} className="flex h-full flex-col">
       {a.variantes?.length ? (

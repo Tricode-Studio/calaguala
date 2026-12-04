@@ -10,7 +10,7 @@ export function WhatsAppFlotante({ numero }: { numero: string }) {
   const T = useTextos().whatsapp;
   const href = linkWhatsApp(numero, T.consulta);
   // /reservar ya tiene su propio "Enviar por WhatsApp" y el botón tapaba los controles del formulario.
-  if (/^(\/en)?\/reservar(\/|$)/.test(pathname ?? '')) return null;
+  if (/^(\/(en|pt))?\/reservar(\/|$)/.test(pathname ?? '')) return null;
   if (!href) return null; // sin número cargado en el CMS no mostramos un link roto
   return (
     <a

@@ -61,7 +61,7 @@ function crearSchemas(idioma: Idioma) {
 
 type Schemas = ReturnType<typeof crearSchemas>;
 
-const POR_IDIOMA: Record<Idioma, Schemas> = { es: crearSchemas('es'), en: crearSchemas('en') };
+const POR_IDIOMA: Record<Idioma, Schemas> = { es: crearSchemas('es'), en: crearSchemas('en'), pt: crearSchemas('pt') };
 
 export const schemas = (idioma: Idioma): Schemas => POR_IDIOMA[idioma];
 
