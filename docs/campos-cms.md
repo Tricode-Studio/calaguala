@@ -25,7 +25,7 @@ Guía para editar el contenido del sitio de Calaguala desde Tricode CMS. Está o
 | 3 · Playa Anaconda | Enlace a Google Maps | Ubicación y contacto | `mapaurl` | Ya existía |
 | 4 · Opciones de alojamiento | Título | Portada | `alojamientotitulo` | **Nuevo** |
 | 4 · Opciones de alojamiento | Texto bajo el título | Portada | `alojamientobajada` | **Nuevo** |
-| 4 · Opciones de alojamiento | Cada tarjeta: nombre, descripción, precio, fotos, qué incluye | Alojamientos | `nombre`, `descripcion`, `precio`, `fotos`, `incluye`, `caracteristicas`… | Ya existía |
+| 4 · Opciones de alojamiento | Cada tarjeta: nombre, descripción, fotos, qué incluye (el precio se ve recién al elegir fechas) | Alojamientos | `nombre`, `descripcion`, `precio`, `fotos`, `incluye`, `caracteristicas`… | Ya existía |
 | 4 · Opciones de alojamiento | Precio para 2 personas (ej. pareja en la parcela) | Alojamientos | `preciopareja` | **Nuevo** |
 | 4 · Opciones de alojamiento | Fotos de cada variante (ej. colores de carpa) | Unidades | `foto` | Ya existía |
 | 5 · Espacios | Título | Portada | `espaciostitulo` | **Nuevo** |
@@ -243,7 +243,7 @@ La crea `node scripts/perfil-tarifas.mjs --aplicar` (mismo uso del token que `pe
 - Si dos rangos se pisan, gana el más corto (ej.: «Carnaval» dentro de «Febrero»).
 - En la parcela hay que completar los dos precios en cada rango.
 - El sitio lee como máximo 48 entradas: despublicar las de temporadas pasadas.
-- El visitante ve el precio en *Consultar disponibilidad* al elegir las fechas; los cambios tardan hasta 5 minutos.
+- El sitio no muestra precios en la portada: el visitante los ve en *Consultar disponibilidad* recién al elegir las fechas; los cambios tardan hasta 5 minutos.
 
 ## 4. Campos nuevos en formato JSON
 

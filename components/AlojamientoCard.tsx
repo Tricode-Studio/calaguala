@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { altDe } from '@/lib/alt';
-import { textoPrecio, textoPrecioPareja } from '@/lib/precio';
 import type { Alojamiento, Extensiones } from '@/lib/types';
 import { SelectorVariantes } from './SelectorVariantes';
 import { GaleriaMarco } from './ui/GaleriaMarco';
@@ -10,7 +9,9 @@ import { RichText } from './ui/RichText';
 export function AlojamientoCard({ alojamiento: a, ext }: { alojamiento: Alojamiento; ext: Extensiones }) {
   const idTitulo = `aloj-${a.slug}`;
   const fotos = a.fotos.map((src) => ({ src, alt: '' }));
-  const pareja = textoPrecioPareja(a);
+  // Los precios no se muestran acá: aparecen al elegir las fechas en /reservar.
+  // Una etiqueta del CMS que hable de tarifa quedaría suelta sin el número.
+  const etiqueta = a.etiquetaCapacidad && !/tarifa|precio/i.test(a.etiquetaCapacidad) ? a.etiquetaCapacidad : null;
   return (
     <article aria-labelledby={idTitulo} className="flex h-full flex-col">
       {a.variantes?.length ? (
@@ -31,22 +32,9 @@ export function AlojamientoCard({ alojamiento: a, ext }: { alojamiento: Alojamie
 
       <h3 id={idTitulo} className="mt-5">{a.nombre}</h3>
       <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-tinta-suave">
-        <span>{a.etiquetaCapacidad ?? (a.capacidad === 1 ? 'Para 1 persona' : `Hasta ${a.capacidad} personas`)}</span>
-        {pareja ? null : <span className="font-semibold text-eucalipto">{textoPrecio(a)}</span>}
+        <span>{etiqueta ?? (a.capacidad === 1 ? 'Para 1 persona' : `Hasta ${a.capacidad} personas`)}</span>
       </p>
-      {pareja ? (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          <dt className="text-tinta-suave">1 persona</dt>
-          <dd className="font-semibold text-eucalipto">{textoPrecio(a)}</dd>
-          <dt className="text-tinta-suave">Pareja (2 personas)</dt>
-          <dd className="font-semibold text-eucalipto">{pareja}</dd>
-        </dl>
-      ) : null}
-      {a.tarifas?.length ? (
-        <p className="mt-2 text-paso text-tinta-suave">
-          El precio cambia según la fecha: elegí tus días en «Consultar disponibilidad» para verlo.
-        </p>
-      ) : null}
+      <p className="mt-2 text-paso text-tinta-suave">Elegí tus fechas en «Consultar disponibilidad» para ver el precio.</p>
       <RichText html={a.descripcion} className="mt-4" />
 
 
