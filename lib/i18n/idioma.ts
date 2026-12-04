@@ -14,6 +14,16 @@ export const NOMBRE: Record<Idioma, string> = { es: 'Español', en: 'English', p
 
 export const esIdioma = (v: unknown): v is Idioma => IDIOMAS.includes(v as Idioma);
 
+/**
+ * Le avisa al equipo en qué idioma contestar (comentarios de la solicitud y
+ * mensaje de WhatsApp). Va siempre en español; en español no hace falta.
+ */
+export const MARCA_IDIOMA: Record<Idioma, string> = {
+  es: '',
+  en: '[Pedido hecho en la web en inglés]',
+  pt: '[Pedido hecho en la web en portugués]',
+};
+
 /** Ruta interna (escrita como en español) en el idioma pedido. */
 export function ruta(href: string, idioma: Idioma): string {
   if (idioma === 'es') return href;

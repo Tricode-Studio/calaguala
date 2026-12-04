@@ -1,4 +1,4 @@
-import type { Idioma } from '@/lib/i18n/idioma';
+import { MARCA_IDIOMA, type Idioma } from '@/lib/i18n/idioma';
 import { textos } from '@/lib/i18n/textos';
 import { formatoLargo } from '@/lib/fechas';
 import type { Alojamiento } from '@/lib/types';
@@ -15,6 +15,7 @@ export function mensajeSolicitud(sel: Seleccion, datos: Datos, aloj: Alojamiento
     `• ${T.personas}: ${datos.cantidadPersonas || sel.cantidadPersonas}`,
     datos.nombre ? `• ${T.nombre}: ${datos.nombre}` : null,
     datos.comentarios ? `• ${T.comentarios}: ${datos.comentarios}` : null,
+    MARCA_IDIOMA[idioma],
   ]
     .filter(Boolean)
     .join('\n');

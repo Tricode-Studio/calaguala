@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/revisar-traducciones.mjs --aviso",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",

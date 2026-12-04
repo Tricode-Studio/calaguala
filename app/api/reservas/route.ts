@@ -1,16 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createHash } from 'node:crypto';
 import { CmsNoConectadoError, crearSolicitudCms, getAlojamientosParaReserva } from '@/lib/cms';
-import { esIdioma, type Idioma } from '@/lib/i18n/idioma';
+import { esIdioma, MARCA_IDIOMA } from '@/lib/i18n/idioma';
 import { textos } from '@/lib/i18n/textos';
 import { erroresPorCampo, schemas } from '@/lib/schemas';
 import type { SolicitudReserva } from '@/lib/types';
-
-const MARCA_IDIOMA: Record<Idioma, string> = {
-  es: '',
-  en: '[Pedido hecho en la web en inglés]',
-  pt: '[Pedido hecho en la web en portugués]',
-};
 
 const MAX_BODY_BYTES = 16 * 1024;
 const LIMITE_POR_VENTANA = 5;

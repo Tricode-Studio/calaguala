@@ -41,6 +41,13 @@ automática por idioma del navegador.
   `pt-contenido.json`, emparejados por el texto en español. Si se cambia un texto
   en el CMS, en `/en` y `/pt` se ve el nuevo en español hasta agregar su
   traducción. Para ver cuáles faltan: `node scripts/revisar-traducciones.mjs`.
+  - Sin flags: los lista; termina con error solo si no pudo revisar alguna
+    colección.
+  - `--aviso`: los muestra con un encabezado y siempre termina bien, aunque la
+    API no responda. Corre solo antes de cada `npm run build` (`prebuild`), así
+    que conviene mirar la salida del build.
+  - `--estricto`: termina con error si falta alguna traducción o si no pudo
+    revisar alguna colección.
 - Las solicitudes hechas desde `/en` o `/pt` llegan con «[Pedido hecho en la web
   en …]» en los comentarios.
 
