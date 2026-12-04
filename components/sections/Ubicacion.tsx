@@ -1,7 +1,9 @@
+import type { Idioma } from '@/lib/i18n/idioma';
+import { textos } from '@/lib/i18n/textos';
 import type { Extensiones, Ubicacion as TUbicacion } from '@/lib/types';
 import { SeccionEncabezado } from '../ui/SeccionEncabezado';
 
-export function Ubicacion({ ubicacion, ext }: { ubicacion: TUbicacion; ext: Extensiones }) {
+export function Ubicacion({ ubicacion, ext, idioma }: { ubicacion: TUbicacion; ext: Extensiones; idioma: Idioma }) {
   const { titulo, bajada } = ext.secciones.ubicacion;
   return (
     <section id="ubicacion" aria-labelledby="h-ubicacion" className="seccion bg-arena">
@@ -24,7 +26,7 @@ export function Ubicacion({ ubicacion, ext }: { ubicacion: TUbicacion; ext: Exte
           {ubicacion.mapaEmbedUrl ? (
             <iframe
               src={ubicacion.mapaEmbedUrl}
-              title="Mapa: ubicación de Calaguala en La Paloma, cerca de Playa Anaconda"
+              title={textos(idioma).mapaTitulo}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               className="block aspect-[4/3] w-full border-0 md:aspect-[16/10]"

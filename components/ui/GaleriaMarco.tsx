@@ -1,5 +1,6 @@
 'use client';
 
+import { useTextos } from '@/lib/i18n/contexto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from '@/components/ui/Img';
 
@@ -31,6 +32,7 @@ export function GaleriaMarco({
   etiquetaRegion: string;
   className?: string;
 }) {
+  const T = useTextos().fotos;
   const pista = useRef<HTMLDivElement>(null);
   const [activa, setActiva] = useState(0);
 
@@ -68,7 +70,7 @@ export function GaleriaMarco({
             // Roving tabindex: solo la foto visible es parada de tabulación.
             tabIndex={i === activa ? 0 : -1}
             role="button"
-            aria-label={f.alt ? `Ampliar foto: ${f.alt}` : 'Ampliar foto'}
+            aria-label={f.alt ? T.ampliarCon(f.alt) : T.ampliar}
             className="relative size-full shrink-0 cursor-zoom-in snap-start foco-foto"
           >
             <Image src={f.src} alt={f.alt} fill sizes={sizes} className="object-cover" />
@@ -97,12 +99,13 @@ export function GaleriaMarco({
 }
 
 function Flecha({ lado, onClick, oculta }: { lado: 'izquierda' | 'derecha'; onClick: () => void; oculta: boolean }) {
+  const T = useTextos().fotos;
   const izq = lado === 'izquierda';
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={izq ? 'Foto anterior' : 'Foto siguiente'}
+      aria-label={izq ? T.anterior : T.siguiente}
       className={`absolute top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-cal/90 text-tinta shadow-md transition hover:bg-cal ${
         izq ? 'left-2' : 'right-2'
       } ${oculta ? 'pointer-events-none opacity-0' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'}`}

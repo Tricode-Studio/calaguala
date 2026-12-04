@@ -67,8 +67,8 @@ export function cotizar(a: Alojamiento, llegada: string, salida: string, persona
     precios.push(precio);
     if (tarifa) temporadas.add(tarifa.nombre);
   }
-  // «por persona» en la unidad: el total depende de cómo se cobre a un grupo.
-  const sumable = !/persona/i.test(a.precioUnidad) || personas === 1;
+  // «por persona» / «per person» en la unidad: el total depende de cómo se cobre a un grupo.
+  const sumable = !/persona|person/i.test(a.precioUnidad) || personas === 1;
   return {
     noches: n,
     minimo: Math.min(...precios),

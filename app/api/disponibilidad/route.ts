@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { cuposLibres, getAlojamientosParaReserva, getEstadiasConfirmadas } from '@/lib/cms';
-import { erroresPorCampo, seleccionSchema } from '@/lib/schemas';
+import { erroresPorCampo, schemas } from '@/lib/schemas';
 import type { EstadoDisponibilidad, OpcionDisponibilidad, RespuestaDisponibilidad } from '@/lib/types';
 
 /**
@@ -12,7 +12,7 @@ import type { EstadoDisponibilidad, OpcionDisponibilidad, RespuestaDisponibilida
  */
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
-  const parsed = seleccionSchema.safeParse({
+  const parsed = schemas('es').seleccionSchema.safeParse({
     fechaLlegada: q.get('fechaLlegada') ?? '',
     fechaSalida: q.get('fechaSalida') ?? '',
     cantidadPersonas: q.get('cantidadPersonas') ?? '',

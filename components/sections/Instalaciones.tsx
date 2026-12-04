@@ -1,10 +1,13 @@
+import type { Idioma } from '@/lib/i18n/idioma';
+import { textos } from '@/lib/i18n/textos';
 import { altDe } from '@/lib/alt';
 import type { Extensiones, Instalaciones as TInst } from '@/lib/types';
 import { GaleriaMarco } from '../ui/GaleriaMarco';
 import { IconoInstalacion } from '../ui/Iconos';
 import { SeccionEncabezado } from '../ui/SeccionEncabezado';
 
-export function Instalaciones({ instalaciones, ext }: { instalaciones: TInst; ext: Extensiones }) {
+export function Instalaciones({ instalaciones, ext, idioma }: { instalaciones: TInst; ext: Extensiones; idioma: Idioma }) {
+  const T = textos(idioma).fotos;
   const { titulo, bajada } = ext.secciones.instalaciones;
   return (
     <section id="instalaciones" aria-labelledby="h-instalaciones" className="seccion">
@@ -30,7 +33,7 @@ export function Instalaciones({ instalaciones, ext }: { instalaciones: TInst; ex
                       grupo.length ? (
                         <GaleriaMarco
                           key={i}
-                          etiquetaRegion={`Fotos de ${item.titulo}, marco ${i + 1}`}
+                          etiquetaRegion={T.marco(item.titulo, i + 1)}
                           fotos={grupo.map((src) => ({ src, alt: altDe(ext, src, item.titulo) }))}
                           aspecto="9 / 16"
                           sizes="(min-width: 768px) 24vw, 45vw"

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { hoyISO } from './fechas';
+import type { Idioma } from './i18n/idioma';
+import { textos } from './i18n/textos';
 
 // ════════════════════════════════════════════════════════════════════════
 // Formulario de solicitud de reserva
@@ -7,57 +9,64 @@ import { hoyISO } from './fechas';
 const fechaISO = /^\d{4}-\d{2}-\d{2}$/;
 export const MAX_PERSONAS = 8;
 
-export const seleccionBase = z.object({
-  fechaLlegada: z.string().regex(fechaISO, 'Elegí la fecha de llegada.'),
-  fechaSalida: z.string().regex(fechaISO, 'Elegí la fecha de salida.'),
-  cantidadPersonas: z.coerce
-    .number({ invalid_type_error: 'Indicá cuántas personas vienen.' })
-    .int('Indicá un número entero de personas.')
-    .min(1, 'Tiene que venir al menos una persona.')
-    .max(MAX_PERSONAS, `Para grupos de más de ${MAX_PERSONAS} personas, escribinos por WhatsApp.`),
-  tipoAlojamientoId: z.string().min(1, 'Elegí un tipo de alojamiento.'),
-});
+/** Las mismas reglas con los mensajes en el idioma pedido. */
+function crearSchemas(idioma: Idioma) {
+  const m = textos(idioma).validacion;
 
-function validarFechas(
-  d: { fechaLlegada: string; fechaSalida: string },
-  ctx: z.RefinementCtx,
-) {
-  if (!fechaISO.test(d.fechaLlegada) || !fechaISO.test(d.fechaSalida)) return;
-  if (d.fechaLlegada < hoyISO()) {
-    ctx.addIssue({ code: 'custom', path: ['fechaLlegada'], message: 'La llegada no puede ser en una fecha que ya pasó.' });
+  const seleccionBase = z.object({
+    fechaLlegada: z.string().regex(fechaISO, m.llegada),
+    fechaSalida: z.string().regex(fechaISO, m.salida),
+    cantidadPersonas: z.coerce
+      .number({ invalid_type_error: m.personasTipo })
+      .int(m.personasEntero)
+      .min(1, m.personasMin)
+      .max(MAX_PERSONAS, m.personasMax(MAX_PERSONAS)),
+    tipoAlojamientoId: z.string().min(1, m.alojamiento),
+  });
+
+  function validarFechas(d: { fechaLlegada: string; fechaSalida: string }, ctx: z.RefinementCtx) {
+    if (!fechaISO.test(d.fechaLlegada) || !fechaISO.test(d.fechaSalida)) return;
+    if (d.fechaLlegada < hoyISO()) {
+      ctx.addIssue({ code: 'custom', path: ['fechaLlegada'], message: m.llegadaPasada });
+    }
+    if (d.fechaSalida <= d.fechaLlegada) {
+      ctx.addIssue({ code: 'custom', path: ['fechaSalida'], message: m.salidaPosterior });
+    }
   }
-  if (d.fechaSalida <= d.fechaLlegada) {
-    ctx.addIssue({ code: 'custom', path: ['fechaSalida'], message: 'La salida tiene que ser al menos un día después de la llegada.' });
-  }
+
+  const datosHuespedSchema = z.object({
+    nombre: z
+      .string()
+      .trim()
+      .min(2, m.nombre)
+      .max(120, m.nombreLargo)
+      .refine((v) => !/[\u0000-\u001F\u007F]/.test(v), { message: m.nombreRaro }),
+    email: z.string().trim().email(m.email).max(254, m.emailLargo),
+    whatsapp: z
+      .string()
+      .trim()
+      .refine((v) => /^\+?[\d\s()-]+$/.test(v) && v.replace(/\D/g, '').length >= 8, { message: m.whatsapp }),
+    cantidadPersonas: seleccionBase.shape.cantidadPersonas,
+    comentarios: z.string().trim().max(1000, m.comentarios).optional().or(z.literal('')),
+  });
+
+  return {
+    seleccionSchema: seleccionBase.superRefine(validarFechas),
+    datosHuespedSchema,
+    /** Lo que valida el endpoint propio antes de hablar con el CMS. */
+    solicitudReservaSchema: seleccionBase.merge(datosHuespedSchema).superRefine(validarFechas),
+    seleccionBase,
+  };
 }
 
-export const seleccionSchema = seleccionBase.superRefine(validarFechas);
+type Schemas = ReturnType<typeof crearSchemas>;
 
-export const datosHuespedSchema = z.object({
-  nombre: z
-    .string()
-    .trim()
-    .min(2, 'Escribí tu nombre.')
-    .max(120, 'El nombre es demasiado largo.')
-    .refine((v) => !/[\u0000-\u001F\u007F]/.test(v), { message: 'El nombre no puede tener saltos de línea ni caracteres raros.' }),
-  email: z.string().trim().email('Revisá el email: parece incompleto.').max(254, 'El email es demasiado largo.'),
-  whatsapp: z
-    .string()
-    .trim()
-    .refine((v) => /^\+?[\d\s()-]+$/.test(v) && v.replace(/\D/g, '').length >= 8, {
-      message: 'Escribí tu WhatsApp con código de área, por ejemplo 099 123 456.',
-    }),
-  cantidadPersonas: seleccionBase.shape.cantidadPersonas,
-  comentarios: z.string().trim().max(1000, 'Máximo 1000 caracteres.').optional().or(z.literal('')),
-});
+const POR_IDIOMA: Record<Idioma, Schemas> = { es: crearSchemas('es'), en: crearSchemas('en') };
 
-/** Lo que valida el endpoint propio antes de hablar con el CMS. */
-export const solicitudReservaSchema = seleccionBase
-  .merge(datosHuespedSchema)
-  .superRefine(validarFechas);
+export const schemas = (idioma: Idioma): Schemas => POR_IDIOMA[idioma];
 
-export type SeleccionInput = z.infer<typeof seleccionBase>;
-export type DatosHuespedInput = z.infer<typeof datosHuespedSchema>;
+export type SeleccionInput = z.infer<Schemas['seleccionBase']>;
+export type DatosHuespedInput = z.infer<Schemas['datosHuespedSchema']>;
 
 /** Convierte un ZodError en { campo: primerMensaje } para mostrar junto a cada input. */
 export function erroresPorCampo(error: z.ZodError): Record<string, string> {

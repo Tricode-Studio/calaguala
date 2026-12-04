@@ -1,9 +1,12 @@
+import type { Idioma } from '@/lib/i18n/idioma';
+import { textos } from '@/lib/i18n/textos';
 import { altDe } from '@/lib/alt';
 import type { Extensiones } from '@/lib/types';
 import { GaleriaMarco } from '../ui/GaleriaMarco';
 import { SeccionEncabezado } from '../ui/SeccionEncabezado';
 
-export function Experiencias({ ext }: { ext: Extensiones }) {
+export function Experiencias({ ext, idioma }: { ext: Extensiones; idioma: Idioma }) {
+  const T = textos(idioma).fotos;
   const { titulo, bajada } = ext.secciones.experiencias;
   return (
     <section id="experiencias" aria-labelledby="h-experiencias" className="seccion">
@@ -13,7 +16,7 @@ export function Experiencias({ ext }: { ext: Extensiones }) {
           {ext.experiencias.map((e, i) => (
             <li key={e.id} className={i % 2 ? 'lg:mt-16' : ''}>
               <GaleriaMarco
-                etiquetaRegion={`Fotos de ${e.titulo}`}
+                etiquetaRegion={T.de(e.titulo)}
                 fotos={e.fotos.map((src) => ({ src, alt: altDe(ext, src, e.titulo) }))}
                 aspecto="3 / 4"
                 sizes="(min-width: 1024px) 22vw, (min-width: 768px) 45vw, 85vw"

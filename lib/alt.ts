@@ -11,11 +11,16 @@ function archivo(url: string): string {
   return nombre.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i, '').toLowerCase();
 }
 
-let indice: Map<string, string> | null = null;
+/** Un índice por mapa de alts: el español y el inglés son mapas distintos. */
+const indices = new WeakMap<Extensiones['altFotos'], Map<string, string>>();
 
 /** alt descriptivo desde el mapa de fotos; si no está, usa el contexto. */
 export function altDe(ext: Extensiones, url: string, contexto: string): string {
   if (ext.altFotos[url]) return ext.altFotos[url];
-  indice ??= new Map(Object.entries(ext.altFotos).map(([k, v]) => [archivo(k), v]));
+  let indice = indices.get(ext.altFotos);
+  if (!indice) {
+    indice = new Map(Object.entries(ext.altFotos).map(([k, v]) => [archivo(k), v]));
+    indices.set(ext.altFotos, indice);
+  }
   return indice.get(archivo(url)) ?? `${contexto} — Calaguala, La Paloma`;
 }

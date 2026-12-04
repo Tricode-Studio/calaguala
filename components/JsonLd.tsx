@@ -1,3 +1,4 @@
+import { ruta, type Idioma } from '@/lib/i18n/idioma';
 import type { Alojamiento, Extensiones, LandingConfig, PreguntaFrecuente } from '@/lib/types';
 import { soloDigitos } from '@/lib/whatsapp';
 
@@ -13,7 +14,9 @@ export function JsonLd({
   ext,
   alojamientos,
   faq = [],
+  idioma,
 }: {
+  idioma: Idioma;
   config: LandingConfig;
   ext: Extensiones;
   alojamientos: Alojamiento[];
@@ -26,7 +29,7 @@ export function JsonLd({
     '@id': `${SITE_URL}/#negocio`,
     name: ext.negocio.nombre,
     description: config.seoGlobal.metaDescription,
-    url: SITE_URL,
+    url: new URL(ruta('/', idioma), SITE_URL).toString(),
     image: new URL(config.seoGlobal.ogImage, SITE_URL).toString(),
     logo: new URL('/logo.webp', SITE_URL).toString(),
     ...(tel.length >= 8 ? { telephone: `+${tel}` } : {}),
@@ -63,7 +66,7 @@ export function JsonLd({
     name: ext.negocio.nombre,
     alternateName: ['Calaguala Camp', 'calagualacamp.com'],
     url: `${SITE_URL}/`,
-    inLanguage: 'es-UY',
+    inLanguage: ['es-UY', 'en'],
   };
   const grafo = preguntas.length
     ? [

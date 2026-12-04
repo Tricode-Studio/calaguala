@@ -1,8 +1,9 @@
 'use client';
 
+import { useIdioma, useTextos } from '@/lib/i18n/contexto';
 import { useState, type FormEvent } from 'react';
 import { hoyISO, sumarDias } from '@/lib/fechas';
-import { MAX_PERSONAS, seleccionSchema } from '@/lib/schemas';
+import { MAX_PERSONAS, schemas } from '@/lib/schemas';
 import type { RespuestaDisponibilidad } from '@/lib/types';
 import { Campo } from './Campo';
 import { PrecioFechas } from './PrecioFechas';
@@ -10,9 +11,11 @@ import { useFlujoReserva } from './FlujoReservaContext';
 import { useValidacion } from './useValidacion';
 
 export function PasoSeleccion() {
+  const idioma = useIdioma();
+  const T = useTextos().reserva;
   const { estado, dispatch, config } = useFlujoReserva();
   const s = estado.seleccion;
-  const v = useValidacion(seleccionSchema, s);
+  const v = useValidacion(schemas(idioma).seleccionSchema, s);
   const [cargando, setCargando] = useState(false);
   const [errorRed, setErrorRed] = useState<string | null>(null);
   const hoy = hoyISO();
@@ -35,7 +38,7 @@ export function PasoSeleccion() {
       if (!res.ok) throw new Error();
       dispatch({ tipo: 'disponibilidad', valor: (await res.json()) as RespuestaDisponibilidad });
     } catch {
-      setErrorRed('No pudimos consultar la disponibilidad. Revisá tu conexión y probá de nuevo.');
+      setErrorRed(T.errorConsulta);
     } finally {
       setCargando(false);
     }
@@ -44,13 +47,13 @@ export function PasoSeleccion() {
   return (
     <form onSubmit={consultar} noValidate aria-busy={cargando} className="space-y-7">
       <div className="grid gap-5 sm:grid-cols-2">
-        <Campo id="sel-fechaLlegada" label="Llegada" error={v.errorDe('fechaLlegada')}>
+        <Campo id="sel-fechaLlegada" label={T.llegada} error={v.errorDe('fechaLlegada')}>
           {(p) => (
             <input {...p} type="date" className="campo" min={hoy} value={s.fechaLlegada}
               onChange={(e) => set('fechaLlegada')(e.target.value)} onBlur={() => v.tocar('fechaLlegada')} />
           )}
         </Campo>
-        <Campo id="sel-fechaSalida" label="Salida" error={v.errorDe('fechaSalida')}>
+        <Campo id="sel-fechaSalida" label={T.salida} error={v.errorDe('fechaSalida')}>
           {(p) => (
             <input {...p} type="date" className="campo" min={s.fechaLlegada ? sumarDias(s.fechaLlegada, 1) : sumarDias(hoy, 1)}
               value={s.fechaSalida} onChange={(e) => set('fechaSalida')(e.target.value)} onBlur={() => v.tocar('fechaSalida')} />
@@ -58,15 +61,15 @@ export function PasoSeleccion() {
         </Campo>
       </div>
 
-      <Campo id="sel-cantidadPersonas" label="Cantidad de personas" error={v.errorDe('cantidadPersonas')}>
+      <Campo id="sel-cantidadPersonas" label={T.personasCampo} error={v.errorDe('cantidadPersonas')}>
         {(p) => (
           <div className="flex items-center gap-2">
-            <button type="button" aria-label="Una persona menos" disabled={personas <= 1}
+            <button type="button" aria-label={T.menos} disabled={personas <= 1}
               onClick={() => { set('cantidadPersonas')(String(Math.max(1, personas - 1))); v.tocar('cantidadPersonas'); }}
               className="boton boton-secundario size-11 !p-0 text-eucalipto">−</button>
             <input {...p} type="number" inputMode="numeric" min={1} max={MAX_PERSONAS} className="campo w-20 text-center"
               value={s.cantidadPersonas} onChange={(e) => set('cantidadPersonas')(e.target.value)} onBlur={() => v.tocar('cantidadPersonas')} />
-            <button type="button" aria-label="Una persona más" disabled={personas >= MAX_PERSONAS}
+            <button type="button" aria-label={T.mas} disabled={personas >= MAX_PERSONAS}
               onClick={() => { set('cantidadPersonas')(String(Math.min(MAX_PERSONAS, personas + 1))); v.tocar('cantidadPersonas'); }}
               className="boton boton-secundario size-11 !p-0 text-eucalipto">+</button>
           </div>
@@ -74,7 +77,7 @@ export function PasoSeleccion() {
       </Campo>
 
       <fieldset aria-describedby={v.errorDe('tipoAlojamientoId') ? 'sel-tipo-error' : undefined}>
-        <legend className="mb-2 font-semibold text-eucalipto">Tipo de alojamiento</legend>
+        <legend className="mb-2 font-semibold text-eucalipto">{T.tipo}</legend>
         <div className="grid gap-3 sm:grid-cols-3">
           {config.alojamientos.map((a) => {
             const noEntra = personas > a.capacidad;
@@ -86,8 +89,8 @@ export function PasoSeleccion() {
                   onChange={() => { set('tipoAlojamientoId')(a.id); v.tocar('tipoAlojamientoId'); }} />
                 <span className="font-semibold">{a.nombre}</span>
                 <span className="text-paso text-tinta-suave">
-                  {a.capacidad === 1 ? '1 persona' : `Hasta ${a.capacidad} personas`}
-                  {noEntra ? ' · no alcanza para tu grupo' : ''}
+                  {T.capacidad(a.capacidad)}
+                  {noEntra ? T.noAlcanza : ''}
                 </span>
                 {hayFechas && !noEntra && personas >= 1 ? (
                   <PrecioFechas alojamiento={a} llegada={s.fechaLlegada} salida={s.fechaSalida} personas={personas} className="mt-1" />
@@ -97,7 +100,7 @@ export function PasoSeleccion() {
           })}
         </div>
         <p className="mt-2 text-paso text-tinta-suave" aria-live="polite">
-          {hayFechas ? 'Precios para tus fechas. El equipo te los confirma al revisar la solicitud.' : 'Elegí llegada y salida para ver el precio.'}
+          {hayFechas ? T.preciosParaFechas : T.elegiFechas}
         </p>
         {v.errorDe('tipoAlojamientoId') ? <p id="sel-tipo-error" className="mensaje-error" role="alert">{v.errorDe('tipoAlojamientoId')}</p> : null}
       </fieldset>
@@ -105,9 +108,9 @@ export function PasoSeleccion() {
       {errorRed ? <p role="alert" className="rounded-[var(--radius-control)] bg-[#f6e3df] px-4 py-3 text-[#7d261d]">{errorRed}</p> : null}
 
       <button type="submit" disabled={cargando} className="boton boton-primario w-full sm:w-auto">
-        {cargando ? <><Spinner /> Consultando disponibilidad…</> : 'Consultar disponibilidad'}
+        {cargando ? <><Spinner /> {T.consultando}</> : T.consultar}
       </button>
-      <p className="sr-only" aria-live="polite">{cargando ? 'Consultando disponibilidad' : ''}</p>
+      <p className="sr-only" aria-live="polite">{cargando ? T.consultandoLector : ''}</p>
     </form>
   );
 }

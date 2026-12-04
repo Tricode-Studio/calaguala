@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createHash } from 'node:crypto';
 import { CmsNoConectadoError, crearSolicitudCms, getAlojamientosParaReserva } from '@/lib/cms';
-import { erroresPorCampo, solicitudReservaSchema } from '@/lib/schemas';
+import { textos } from '@/lib/i18n/textos';
+import { erroresPorCampo, schemas } from '@/lib/schemas';
 import type { SolicitudReserva } from '@/lib/types';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -120,7 +121,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  const parsed = solicitudReservaSchema.safeParse(body);
+  const idioma = body.idioma === 'en' ? 'en' : 'es';
+  const parsed = schemas(idioma).solicitudReservaSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       { codigo: 'VALIDACION', errores: erroresPorCampo(parsed.error) },
@@ -139,7 +141,7 @@ export async function POST(req: NextRequest) {
   const alojamiento = alojamientos.find((a) => a.id === parsed.data.tipoAlojamientoId);
   if (!alojamiento) {
     return NextResponse.json(
-      { codigo: 'VALIDACION', errores: { tipoAlojamientoId: 'Ese tipo de alojamiento ya no está disponible.' } },
+      { codigo: 'VALIDACION', errores: { tipoAlojamientoId: textos(idioma).validacion.noDisponible } },
       { status: 400 },
     );
   }
@@ -149,7 +151,10 @@ export async function POST(req: NextRequest) {
 
   const solicitud: SolicitudReserva = {
     ...parsed.data,
-    comentarios: parsed.data.comentarios || undefined,
+    // La marca le avisa al equipo en qué idioma contestar.
+    comentarios:
+      [idioma === 'en' ? '[Pedido hecho en la web en inglés]' : '', parsed.data.comentarios].filter(Boolean).join(' ') ||
+      undefined,
   };
 
   try {

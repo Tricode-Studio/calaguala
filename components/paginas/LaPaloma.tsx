@@ -1,4 +1,6 @@
-import type { Metadata } from 'next';
+import { ruta, type Idioma } from '@/lib/i18n/idioma';
+import { textos } from '@/lib/i18n/textos';
+import { traducirLaPaloma } from '@/lib/i18n/traducir';
 import Image from '@/components/ui/Img';
 import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -6,37 +8,17 @@ import { Foto } from '@/components/ui/Foto';
 import { IconoPaloma } from '@/components/ui/IconosPaloma';
 import { getLaPaloma } from '@/lib/cms';
 
-export const revalidate = 300;
-
-export async function generateMetadata(): Promise<Metadata> {
-  const { seo, hero } = await getLaPaloma();
-  return {
-    title: seo.titulo,
-    description: seo.descripcion,
-    alternates: { canonical: '/la-paloma' },
-    // openGraph del layout se reemplaza entero (no se fusiona): repetir lo común.
-    openGraph: {
-      type: 'website',
-      locale: 'es_UY',
-      siteName: 'Calaguala',
-      url: '/la-paloma',
-      title: `${seo.titulo} · Calaguala`,
-      description: seo.descripcion,
-      ...(hero.foto ? { images: [{ url: hero.foto, alt: hero.titulo }] } : {}),
-    },
-  };
-}
-
 /** Marco vacío para los lugares que todavía no tienen foto. */
 function Hueco({ aspecto, tono = 'bg-cal/60' }: { aspecto: string; tono?: string }) {
   return <div aria-hidden="true" className={`rounded-foto ${tono}`} style={{ aspectRatio: aspecto }} />;
 }
 
-export default async function LaPalomaPage() {
-  const { hero, playas, naturaleza, experiencias, faro, puerto, dia, cierre } = await getLaPaloma();
+export async function LaPaloma({ idioma }: { idioma: Idioma }) {
+  const { hero, playas, naturaleza, experiencias, faro, puerto, dia, cierre } = traducirLaPaloma(await getLaPaloma(), idioma);
+  const T = textos(idioma).laPaloma;
   return (
     <>
-      <SiteHeader />
+      <SiteHeader idioma={idioma} />
       <main>
         {/* 1 · Hero */}
         <section aria-labelledby="h-paloma" className="sobre-oscuro relative isolate flex min-h-[78svh] items-end overflow-hidden bg-oceano text-cal md:min-h-[88svh]">
@@ -117,7 +99,7 @@ export default async function LaPalomaPage() {
         {/* 4 · Franja de experiencias */}
         <section aria-labelledby="h-exp-paloma" className="seccion sobre-oscuro bg-oceano text-cal">
           <div className="contenedor">
-            <h2 id="h-exp-paloma" className="sr-only">Experiencias en La Paloma</h2>
+            <h2 id="h-exp-paloma" className="sr-only">{T.experiencias}</h2>
             <ul className="grid gap-10 sm:grid-cols-3 lg:grid-cols-5">
               {experiencias.map((e) => (
                 <li key={e.titulo} className="aparece">
@@ -149,7 +131,7 @@ export default async function LaPalomaPage() {
         {/* 6 · Puerto y bahías */}
         <section aria-labelledby="h-puerto" className="seccion bg-playa">
           <div className="contenedor">
-            <h2 id="h-puerto" className="sr-only">El puerto y las bahías</h2>
+            <h2 id="h-puerto" className="sr-only">{T.puerto}</h2>
             <div className="grid gap-10 md:grid-cols-12">
               {puerto.map((b, i) => (
                 <article key={b.titulo} className={`aparece ${i === 0 ? 'md:col-span-7' : 'md:col-span-5 md:mt-24'}`}>
@@ -194,7 +176,7 @@ export default async function LaPalomaPage() {
           <div className="contenedor text-center">
             <h2 id="h-cierre" className="mx-auto max-w-[16ch] uppercase text-cal">{cierre.titulo}</h2>
             <p className="prosa mx-auto mt-6 max-w-[46ch] text-lead leading-relaxed text-cal">{cierre.texto}</p>
-            <Link href="/" className="boton mt-10 bg-cal text-oceano hover:bg-arena">
+            <Link href={ruta('/', idioma)} className="boton mt-10 bg-cal text-oceano hover:bg-arena">
               {cierre.cta} <span aria-hidden="true">&rarr;</span>
             </Link>
           </div>

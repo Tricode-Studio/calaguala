@@ -1,5 +1,6 @@
 'use client';
 
+import { useTextos } from '@/lib/i18n/contexto';
 import { useState } from 'react';
 import Image from '@/components/ui/Img';
 
@@ -17,6 +18,7 @@ export interface Variante {
  * pantalla anuncia "1 de 3".
  */
 export function SelectorVariantes({ variantes, idGrupo }: { variantes: Variante[]; idGrupo: string }) {
+  const T = useTextos().fotos;
   const [activa, setActiva] = useState(0);
   const elegida = variantes[activa];
   if (!elegida) return null;
@@ -27,7 +29,7 @@ export function SelectorVariantes({ variantes, idGrupo }: { variantes: Variante[
         <div data-foto={elegida.foto} data-foto-alt={elegida.alt}
           tabIndex={0}
           role="button"
-          aria-label={elegida.alt ? `Ampliar foto: ${elegida.alt}` : 'Ampliar foto'}
+          aria-label={elegida.alt ? T.ampliarCon(elegida.alt) : T.ampliar}
           className="size-full cursor-zoom-in focus-visible:outline-cal focus-visible:-outline-offset-4"
         >
           <Image
@@ -42,7 +44,7 @@ export function SelectorVariantes({ variantes, idGrupo }: { variantes: Variante[
       </div>
 
       <fieldset className="mt-3">
-        <legend className="sr-only">Elegí la carpa</legend>
+        <legend className="sr-only">{T.elegirCarpa}</legend>
         <div className="flex flex-wrap gap-2">
           {variantes.map((v, i) => (
             <label

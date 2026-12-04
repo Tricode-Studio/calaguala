@@ -1,5 +1,6 @@
 'use client';
 
+import { useTextos } from '@/lib/i18n/contexto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { optimizable } from './Img';
 
@@ -72,6 +73,7 @@ function miniaturaDe(el: HTMLElement): string | undefined {
  * y permite pasar de una a otra.
  */
 export function VisorFoto() {
+  const T = useTextos().fotos;
   const [abierta, setAbierta] = useState<Abierta | null>(null);
   const dialogo = useRef<HTMLDialogElement>(null);
   /** Elemento que abrió el visor: recibe el foco al cerrar. */
@@ -210,7 +212,7 @@ export function VisorFoto() {
       onClick={(e) => { if (e.target === dialogo.current) setAbierta(null); }}
       onTouchStart={varias ? alIniciarToque : undefined}
       onTouchEnd={varias ? alTerminarToque : undefined}
-      aria-label="Foto ampliada"
+      aria-label={T.ampliada}
       className="visor"
     >
       {abierta ? (
@@ -218,15 +220,15 @@ export function VisorFoto() {
           <FotoAmpliada key={abierta.src} src={abierta.src} alt={abierta.alt} miniatura={abierta.miniaturas[abierta.indice]} />
           {abierta.alt ? <p className="visor-pie max-w-prose text-center text-paso text-cal/90">{abierta.alt}</p> : null}
 
-          <button type="button" onClick={() => setAbierta(null)} aria-label="Cerrar" className="visor-boton visor-cerrar">
+          <button type="button" onClick={() => setAbierta(null)} aria-label={T.cerrar} className="visor-boton visor-cerrar">
             <Cruz />
           </button>
           {varias ? (
             <>
-              <button type="button" onClick={() => mover(-1)} aria-label="Foto anterior" className="visor-boton visor-flecha visor-flecha-izq">
+              <button type="button" onClick={() => mover(-1)} aria-label={T.anterior} className="visor-boton visor-flecha visor-flecha-izq">
                 <Punta izquierda />
               </button>
-              <button type="button" onClick={() => mover(1)} aria-label="Foto siguiente" className="visor-boton visor-flecha visor-flecha-der">
+              <button type="button" onClick={() => mover(1)} aria-label={T.siguiente} className="visor-boton visor-flecha visor-flecha-der">
                 <Punta />
               </button>
             </>
@@ -260,6 +262,7 @@ const Punta = ({ izquierda }: { izquierda?: boolean }) => (
 const CAJA = 'col-start-1 row-start-1 visor-foto-alto w-auto max-w-full rounded-foto object-contain';
 
 function FotoAmpliada({ src, alt, miniatura }: { src: string; alt: string; miniatura?: string }) {
+  const T = useTextos().fotos;
   const [estado, setEstado] = useState<'carga' | 'ok' | 'error'>('carga');
   const [intento, setIntento] = useState(0);
   const [url, setUrl] = useState(() => urlAmpliada(src));
@@ -320,13 +323,13 @@ function FotoAmpliada({ src, alt, miniatura }: { src: string; alt: string; minia
         className={`${CAJA} transition-opacity duration-300 ${estado === 'ok' ? 'opacity-100' : 'opacity-0'}`}
       />
       {estado === 'carga' ? (
-        <div role="status" aria-label="Cargando foto" className="absolute inset-0 grid place-items-center">
+        <div role="status" aria-label={T.cargando} className="absolute inset-0 grid place-items-center">
           <span className="spinner-foto" />
         </div>
       ) : null}
       {estado === 'error' ? (
         <div role="alert" className="absolute inset-0 grid place-content-center justify-items-center gap-3 rounded-foto bg-black/50 p-4 text-center text-cal">
-          <p>No se pudo cargar la foto.</p>
+          <p>{T.error}</p>
           <button
             type="button"
             onClick={() => {
@@ -340,7 +343,7 @@ function FotoAmpliada({ src, alt, miniatura }: { src: string; alt: string; minia
             }}
             className="boton boton-secundario"
           >
-            Reintentar
+            {T.reintentar}
           </button>
         </div>
       ) : null}

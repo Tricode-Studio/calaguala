@@ -1,3 +1,6 @@
+'use client';
+
+import { useTextos } from '@/lib/i18n/contexto';
 import Image from '@/components/ui/Img';
 
 interface Props {
@@ -11,13 +14,14 @@ interface Props {
 }
 
 export function Foto({ src, alt, aspecto = '9 / 16', sizes = '(min-width: 768px) 33vw, 80vw', priority, className = '' }: Props) {
+  const T = useTextos().fotos;
   return (
     <div
       data-foto={src}
       data-foto-alt={alt}
       tabIndex={0}
       role="button"
-      aria-label={`Ampliar foto: ${alt}`}
+      aria-label={T.ampliarCon(alt)}
       className={`relative cursor-zoom-in overflow-hidden foco-foto bg-arena ${className}`}
       style={{ aspectRatio: aspecto }}
     >

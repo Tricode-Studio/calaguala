@@ -1,3 +1,5 @@
+import type { Idioma } from './i18n/idioma';
+
 const ZONA = 'America/Montevideo';
 
 /** Fecha de hoy en Uruguay, formato YYYY-MM-DD (igual en server y cliente). */
@@ -16,8 +18,8 @@ export function noches(llegada: string, salida: string): number {
   return Math.round(ms / 86_400_000);
 }
 
-export function formatoLargo(iso: string): string {
-  return new Intl.DateTimeFormat('es-UY', {
+export function formatoLargo(iso: string, idioma: Idioma = 'es'): string {
+  return new Intl.DateTimeFormat(idioma === 'en' ? 'en-GB' : 'es-UY', {
     weekday: 'short',
     day: 'numeric',
     month: 'long',

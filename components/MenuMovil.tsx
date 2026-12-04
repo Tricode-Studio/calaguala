@@ -1,5 +1,7 @@
 'use client';
 
+import { useIdioma, useTextos } from '@/lib/i18n/contexto';
+import { ruta } from '@/lib/i18n/idioma';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -9,6 +11,8 @@ import { useEffect, useId, useRef, useState } from 'react';
  * el foco al botón. Visible solo bajo `lg` (la nav de escritorio ocupa su lugar).
  */
 export function MenuMovil({ enlaces }: { enlaces: { href: string; label: string }[] }) {
+  const idioma = useIdioma();
+  const T = useTextos().nav;
   const [abierto, setAbierto] = useState(false);
   const idPanel = useId();
   const boton = useRef<HTMLButtonElement>(null);
@@ -63,7 +67,7 @@ export function MenuMovil({ enlaces }: { enlaces: { href: string; label: string 
         type="button"
         aria-expanded={abierto}
         aria-controls={idPanel}
-        aria-label={abierto ? 'Cerrar menú' : 'Abrir menú'}
+        aria-label={abierto ? T.cerrarMenu : T.abrirMenu}
         onClick={() => setAbierto((a) => !a)}
         className="grid size-11 place-items-center rounded-full hover:bg-arena/60"
       >
@@ -77,7 +81,7 @@ export function MenuMovil({ enlaces }: { enlaces: { href: string; label: string 
         hidden={!abierto}
         className="menu-movil absolute inset-x-0 top-full border-b border-arena bg-cal shadow-lg"
       >
-        <nav aria-label="Menú principal" className="contenedor py-3">
+        <nav aria-label={T.menuPrincipal} className="contenedor py-3">
           <ul>
             {enlaces.map((e) => (
               <li key={e.href}>
@@ -87,8 +91,8 @@ export function MenuMovil({ enlaces }: { enlaces: { href: string; label: string 
               </li>
             ))}
           </ul>
-          <Link href="/reservar" onClick={() => setAbierto(false)} className="boton boton-primario mt-3 w-full">
-            Solicitá tu reserva
+          <Link href={ruta('/reservar', idioma)} onClick={() => setAbierto(false)} className="boton boton-primario mt-3 w-full">
+            {T.solicitaReserva}
           </Link>
         </nav>
       </div>

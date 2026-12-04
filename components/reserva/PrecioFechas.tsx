@@ -1,3 +1,4 @@
+import { useIdioma, useTextos } from '@/lib/i18n/contexto';
 import { formatoPesos } from '@/lib/precio';
 import { cotizar } from '@/lib/tarifas';
 import type { Alojamiento } from '@/lib/types';
@@ -16,10 +17,12 @@ export function PrecioFechas({
   personas: number;
   className?: string;
 }) {
+  const idioma = useIdioma();
+  const T = useTextos().reserva;
   const c = cotizar(a, llegada, salida, personas);
-  if (!c) return <span className={`block text-paso text-tinta-suave ${className}`}>Tarifa a consultar</span>;
+  if (!c) return <span className={`block text-paso text-tinta-suave ${className}`}>{T.aConsultar}</span>;
   const porNoche =
-    c.minimo === c.maximo ? formatoPesos(c.minimo) : `${formatoPesos(c.minimo)} a ${formatoPesos(c.maximo)}`;
+    c.minimo === c.maximo ? formatoPesos(c.minimo, idioma) : T.rango(formatoPesos(c.minimo, idioma), formatoPesos(c.maximo, idioma));
   return (
     <span className={`block text-paso ${className}`}>
       <span className="block font-semibold text-eucalipto">
@@ -27,7 +30,7 @@ export function PrecioFechas({
       </span>
       {c.total !== null && c.noches > 1 ? (
         <span className="block text-tinta-suave">
-          Total estimado: {formatoPesos(c.total)} ({c.noches} noches)
+          {T.totalEstimado(formatoPesos(c.total, idioma), c.noches)}
         </span>
       ) : null}
     </span>

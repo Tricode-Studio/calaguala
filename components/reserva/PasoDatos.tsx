@@ -1,7 +1,9 @@
 'use client';
 
+import { useIdioma, useTextos } from '@/lib/i18n/contexto';
+import { textos } from '@/lib/i18n/textos';
 import { useMemo, useState, type FormEvent } from 'react';
-import { datosHuespedSchema } from '@/lib/schemas';
+import { schemas } from '@/lib/schemas';
 import { linkWhatsApp } from '@/lib/whatsapp';
 import { Campo } from './Campo';
 import { useFlujoReserva, type Datos } from './FlujoReservaContext';
@@ -18,6 +20,8 @@ type ErrorEnvio =
   | null;
 
 export function PasoDatos() {
+  const idioma = useIdioma();
+  const T = useTextos().reserva;
   const { estado, dispatch, config } = useFlujoReserva();
   const { datos: d, seleccion: s } = estado;
   const alojamiento = config.alojamientos.find((a) => a.id === s.tipoAlojamientoId);
@@ -25,11 +29,11 @@ export function PasoDatos() {
   // Schema con la capacidad del alojamiento elegido
   const schema = useMemo(
     () =>
-      datosHuespedSchema.refine((x) => !alojamiento || x.cantidadPersonas <= alojamiento.capacidad, {
+      schemas(idioma).datosHuespedSchema.refine((x) => !alojamiento || x.cantidadPersonas <= alojamiento.capacidad, {
         path: ['cantidadPersonas'],
-        message: `${alojamiento?.nombre} es para ${alojamiento?.capacidad === 1 ? '1 persona' : `hasta ${alojamiento?.capacidad} personas`}.`,
+        message: textos(idioma).validacion.capacidad(alojamiento?.nombre ?? '', alojamiento?.capacidad ?? 0),
       }),
-    [alojamiento],
+    [alojamiento, idioma],
   );
   const v = useValidacion(schema, d);
   const [enviando, setEnviando] = useState(false);
@@ -57,7 +61,7 @@ export function PasoDatos() {
       const res = await fetch('/api/reservas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...s, ...d }),
+        body: JSON.stringify({ ...s, ...d, idioma }),
       });
       const json = (await res.json().catch(() => ({}))) as { codigo?: string; errores?: Record<string, string> };
       if (res.ok) {
@@ -89,31 +93,31 @@ export function PasoDatos() {
     }
   }
 
-  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, d, alojamiento));
+  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, d, alojamiento, idioma));
 
   return (
     <form onSubmit={enviar} noValidate aria-busy={enviando} className="space-y-6">
-      <Campo id="dat-nombre" label="Nombre" error={err('nombre')}>
+      <Campo id="dat-nombre" label={T.nombre} error={err('nombre')}>
         {(p) => <input {...p} className="campo" autoComplete="name" value={d.nombre} onChange={(e) => set('nombre')(e.target.value)} onBlur={() => v.tocar('nombre')} />}
       </Campo>
       <div className="grid gap-6 sm:grid-cols-2">
-        <Campo id="dat-email" label="Email" error={err('email')}>
+        <Campo id="dat-email" label={T.email} error={err('email')}>
           {(p) => <input {...p} type="email" inputMode="email" autoComplete="email" className="campo" value={d.email} onChange={(e) => set('email')(e.target.value)} onBlur={() => v.tocar('email')} />}
         </Campo>
-        <Campo id="dat-whatsapp" label="WhatsApp" ayuda="Te escribimos por acá para confirmar." error={err('whatsapp')}>
+        <Campo id="dat-whatsapp" label={T.whatsappCampo} ayuda={T.whatsappAyuda} error={err('whatsapp')}>
           {(p) => <input {...p} type="tel" inputMode="tel" autoComplete="tel" className="campo" value={d.whatsapp} onChange={(e) => set('whatsapp')(e.target.value)} onBlur={() => v.tocar('whatsapp')} />}
         </Campo>
       </div>
-      <Campo id="dat-cantidadPersonas" label="Cantidad de huéspedes" error={err('cantidadPersonas')}>
+      <Campo id="dat-cantidadPersonas" label={T.huespedes} error={err('cantidadPersonas')}>
         {(p) => <input {...p} type="number" inputMode="numeric" min={1} className="campo w-28" value={d.cantidadPersonas} onChange={(e) => set('cantidadPersonas')(e.target.value)} onBlur={() => v.tocar('cantidadPersonas')} />}
       </Campo>
-      <Campo id="dat-comentarios" label="Comentarios o necesidades especiales" opcional error={err('comentarios')}>
+      <Campo id="dat-comentarios" label={T.comentarios} opcional error={err('comentarios')}>
         {(p) => <textarea {...p} rows={4} className="campo" value={d.comentarios} onChange={(e) => set('comentarios')(e.target.value)} onBlur={() => v.tocar('comentarios')} />}
       </Campo>
 
       {/* Honeypot anti-spam: invisible para personas, tentador para bots */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor="dat-sitioWeb">Sitio web</label>
+        <label htmlFor="dat-sitioWeb">{T.sitioWeb}</label>
         <input id="dat-sitioWeb" name="sitioWeb" tabIndex={-1} autoComplete="off" value={d.sitioWeb} onChange={(e) => set('sitioWeb')(e.target.value)} />
       </div>
 
@@ -121,16 +125,16 @@ export function PasoDatos() {
         <div role="alert" className="space-y-3 rounded-[var(--radius-control)] bg-[#f6e3df] px-4 py-4 text-[#7d261d]">
           <p>
             {errorEnvio === 'RED'
-              ? 'No se pudo enviar la solicitud: parece que no hay conexión. Tus datos siguen acá, probá de nuevo.'
+              ? T.errorRed
               : errorEnvio === 'DEMASIADAS_SOLICITUDES'
-                ? `Hiciste varios intentos seguidos. Esperá ${minutosEspera ? `unos ${minutosEspera} ${minutosEspera === 1 ? 'minuto' : 'minutos'}` : 'unos minutos'} y volvé a probar, o mandanos lo mismo por WhatsApp.`
+                ? T.errorIntentos(minutosEspera)
                 : errorEnvio === 'BODY_DEMASIADO_GRANDE'
-                  ? 'Los datos enviados son demasiado largos. Acortá el mensaje e intentá de nuevo.'
-                  : 'No se pudo enviar la solicitud en este momento. Tus datos siguen acá: probá de nuevo o mandanos lo mismo por WhatsApp.'}
+                  ? T.errorLargo
+                  : T.errorEnvio}
           </p>
           {wa ? (
             <a href={wa} target="_blank" rel="noopener noreferrer" className="boton boton-secundario text-[#7d261d]">
-              Enviar por WhatsApp
+              {T.enviarWhatsapp}
             </a>
           ) : null}
         </div>
@@ -138,13 +142,13 @@ export function PasoDatos() {
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row">
         <button type="button" onClick={() => dispatch({ tipo: 'ir', paso: 2 })} className="boton boton-secundario text-eucalipto">
-          Volver a las opciones
+          {T.volverOpciones}
         </button>
         <button type="submit" disabled={enviando} className="boton boton-primario">
-          {enviando ? <><Spinner /> Enviando solicitud…</> : 'Enviar solicitud de reserva'}
+          {enviando ? <><Spinner /> {T.enviando}</> : T.enviar}
         </button>
       </div>
-      <p className="sr-only" aria-live="polite">{enviando ? 'Enviando solicitud' : ''}</p>
+      <p className="sr-only" aria-live="polite">{enviando ? T.enviandoLector : ''}</p>
     </form>
   );
 }

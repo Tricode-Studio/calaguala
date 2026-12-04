@@ -1,10 +1,13 @@
+import type { Idioma } from '@/lib/i18n/idioma';
+import { textos } from '@/lib/i18n/textos';
 import Image from '@/components/ui/Img';
 import { altDe } from '@/lib/alt';
 import type { Extensiones, Introduccion as TIntro } from '@/lib/types';
 import { TiraFotos } from '../ui/TiraFotos';
 import { RichText } from '../ui/RichText';
 
-export function Introduccion({ intro, ext }: { intro: TIntro; ext: Extensiones }) {
+export function Introduccion({ intro, ext, idioma }: { intro: TIntro; ext: Extensiones; idioma: Idioma }) {
+  const T = textos(idioma).fotos;
   const { titulo } = ext.secciones.introduccion;
   return (
     <section id="introduccion" aria-labelledby="h-introduccion" className="seccion sobre-oscuro relative isolate overflow-hidden text-cal">
@@ -26,8 +29,8 @@ export function Introduccion({ intro, ext }: { intro: TIntro; ext: Extensiones }
         </div>
         <TiraFotos
           aspecto="3 / 4"
-          etiqueta="Galería: playa, surf, naturaleza y atardeceres"
-          fotos={ext.galeriaIntroduccion.map((src) => ({ src, alt: altDe(ext, src, 'Vida de playa') }))}
+          etiqueta={T.galeriaIntro}
+          fotos={ext.galeriaIntroduccion.map((src) => ({ src, alt: altDe(ext, src, T.vidaDePlaya) }))}
         />
       </div>
     </section>

@@ -1,19 +1,15 @@
 'use client';
 
+import { useIdioma, useTextos } from '@/lib/i18n/contexto';
 import { formatoLargo, noches } from '@/lib/fechas';
-import type { EstadoDisponibilidad } from '@/lib/types';
 import { linkWhatsApp } from '@/lib/whatsapp';
 import { useFlujoReserva } from './FlujoReservaContext';
 import { mensajeSolicitud } from './mensaje';
 import { PrecioFechas } from './PrecioFechas';
 
-const TEXTO_ESTADO: Record<EstadoDisponibilidad, string> = {
-  disponible: 'Disponible para esas fechas',
-  'a-confirmar': 'Posible: lo confirmamos al revisar tu solicitud',
-  'no-disponible': 'No disponible',
-};
-
 export function PasoOpciones() {
+  const idioma = useIdioma();
+  const T = useTextos().reserva;
   const { estado, dispatch, config } = useFlujoReserva();
   const { seleccion: s, disponibilidad } = estado;
   if (!disponibilidad) return null;
@@ -25,24 +21,22 @@ export function PasoOpciones() {
   const elegida = opciones.find((o) => o.tipoAlojamientoId === s.tipoAlojamientoId);
   const puedeSeguir = elegida && elegida.estado !== 'no-disponible';
   const ninguna = opciones.every((o) => o.estado === 'no-disponible');
-  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, estado.datos, elegida?.alojamiento));
+  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, estado.datos, elegida?.alojamiento, idioma));
 
   return (
     <div className="space-y-6">
       <p className="text-lead">
-        {formatoLargo(s.fechaLlegada)} → {formatoLargo(s.fechaSalida)}, {n} {n === 1 ? 'noche' : 'noches'}, {s.cantidadPersonas}{' '}
-        {s.cantidadPersonas === '1' ? 'persona' : 'personas'}.
+        {T.resumen(formatoLargo(s.fechaLlegada, idioma), formatoLargo(s.fechaSalida, idioma), n, s.cantidadPersonas)}
       </p>
 
       {disponibilidad.origen === 'local' ? (
         <p className="text-tinta-suave">
-          Para estas fechas no podemos ver la disponibilidad en línea. Elegí la opción que te guste y el equipo la
-          confirma cuando revise tu solicitud.
+          {T.sinConexion}
         </p>
       ) : null}
 
       <fieldset>
-        <legend className="mb-3 font-semibold text-eucalipto">Elegí una opción</legend>
+        <legend className="mb-3 font-semibold text-eucalipto">{T.elegiOpcion}</legend>
         <div className="space-y-3">
           {opciones.map(({ alojamiento: a, estado: est, tipoAlojamientoId }) => {
             const bloqueada = est === 'no-disponible';
@@ -58,9 +52,9 @@ export function PasoOpciones() {
                   className="mt-1 size-5 accent-[var(--color-eucalipto)]" />
                 <span className="flex-1">
                   <span className="block font-semibold">{a!.nombre}</span>
-                  <span className="block text-paso">{TEXTO_ESTADO[est]}</span>
+                  <span className="block text-paso">{T.estados[est]}</span>
                   {Number(s.cantidadPersonas) > a!.capacidad ? (
-                    <span className="block text-paso">Capacidad máxima: {a!.capacidad}</span>
+                    <span className="block text-paso">{T.capacidadMaxima(a!.capacidad)}</span>
                   ) : null}
                 </span>
                 <PrecioFechas alojamiento={a!} llegada={s.fechaLlegada} salida={s.fechaSalida} personas={Number(s.cantidadPersonas)} className="max-w-[14rem] text-right" />
@@ -72,17 +66,26 @@ export function PasoOpciones() {
 
       {ninguna ? (
         <p role="status" className="rounded-[var(--radius-control)] bg-arena px-4 py-3">
-          No encontramos opciones para esas fechas o esa cantidad de personas. Probá con otras fechas
-          {wa ? <>, o <a href={wa} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">escribinos por WhatsApp</a> y lo vemos juntos</> : null}.
+          {T.sinOpciones}
+          {wa ? (
+            <>
+              {T.sinOpcionesWa.antes}
+              <a href={wa} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                {T.sinOpcionesWa.enlace}
+              </a>
+              {T.sinOpcionesWa.despues}
+            </>
+          ) : null}
+          {'.'}
         </p>
       ) : null}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row">
         <button type="button" onClick={() => dispatch({ tipo: 'ir', paso: 1 })} className="boton boton-secundario text-eucalipto">
-          Cambiar fechas
+          {T.cambiarFechas}
         </button>
         <button type="button" disabled={!puedeSeguir} onClick={() => dispatch({ tipo: 'ir', paso: 3 })} className="boton boton-primario">
-          Continuar con mis datos
+          {T.continuar}
         </button>
       </div>
     </div>

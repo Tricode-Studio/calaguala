@@ -1,3 +1,4 @@
+import { ruta, type Idioma } from '@/lib/i18n/idioma';
 import Link from 'next/link';
 import type { HeroConfig } from '@/lib/types';
 import { optimizable } from '../ui/Img';
@@ -15,7 +16,7 @@ const srcSet = (src: string, anchos: number[]) =>
 const ESCRITORIO = [1080, 1200, 1920, 2048, 3840];
 const MOVIL = [640, 750, 828, 1080];
 
-export function Hero({ hero, alt }: { hero: HeroConfig; alt: string }) {
+export function Hero({ hero, alt, idioma }: { hero: HeroConfig; alt: string; idioma: Idioma }) {
   // En mobile se sirve una copia más liviana de la misma foto. Va con
   // <picture> y no con dos <Image>: next/image precarga las imágenes con
   // priority, así que dos componentes harían descargar ambas al teléfono.
@@ -50,7 +51,7 @@ export function Hero({ hero, alt }: { hero: HeroConfig; alt: string }) {
           </span>
         </h1>
         <div className="mt-9 flex flex-wrap gap-3">
-          <Link href="/reservar" className="boton bg-cal text-eucalipto hover:bg-arena">
+          <Link href={ruta('/reservar', idioma)} className="boton bg-cal text-eucalipto hover:bg-arena">
             {hero.botonPrincipal}
           </Link>
           <a href="#introduccion" className="boton boton-secundario text-cal">

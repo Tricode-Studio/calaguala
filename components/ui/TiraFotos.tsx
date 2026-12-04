@@ -1,5 +1,6 @@
 'use client';
 
+import { useTextos } from '@/lib/i18n/contexto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Foto } from './Foto';
 
@@ -73,13 +74,14 @@ export function TiraFotos({ fotos, etiqueta, aspecto }: { fotos: { src: string; 
 }
 
 function Flecha({ lado, onClick, inactiva }: { lado: 'izquierda' | 'derecha'; onClick: () => void; inactiva: boolean }) {
+  const T = useTextos().fotos;
   const izq = lado === 'izquierda';
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={inactiva}
-      aria-label={izq ? 'Foto anterior' : 'Foto siguiente'}
+      aria-label={izq ? T.anterior : T.siguiente}
       className={`absolute top-1/2 z-10 hidden size-11 md:grid -translate-y-1/2 place-items-center rounded-full bg-cal/90 text-tinta shadow-md transition hover:bg-cal disabled:pointer-events-none disabled:opacity-0 ${izq ? 'left-1' : 'right-1'}`}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">

@@ -1,9 +1,10 @@
+import { ruta, type Idioma } from '@/lib/i18n/idioma';
 import Link from 'next/link';
 import type { Extensiones, ReservasInfo } from '@/lib/types';
 import { AvisoSolicitud } from '../ui/AvisoSolicitud';
 import { RichText } from '../ui/RichText';
 
-export function Reservas({ info, ext }: { info: ReservasInfo; ext: Extensiones }) {
+export function Reservas({ info, ext, idioma }: { info: ReservasInfo; ext: Extensiones; idioma: Idioma }) {
   return (
     <section id="reservas" aria-labelledby="h-reservas" className="seccion">
       <div className="contenedor grid gap-12 md:grid-cols-2">
@@ -13,7 +14,7 @@ export function Reservas({ info, ext }: { info: ReservasInfo; ext: Extensiones }
           <div className="mt-6">
             <AvisoSolicitud texto={info.avisoSolicitud} tiempoRespuesta={ext.tiempoRespuesta} />
           </div>
-          <Link href="/reservar" className="boton boton-primario mt-8">
+          <Link href={ruta('/reservar', idioma)} className="boton boton-primario mt-8">
             {info.boton}
           </Link>
         </div>
