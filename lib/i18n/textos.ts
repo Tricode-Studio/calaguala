@@ -98,7 +98,8 @@ const es = {
     totalGeneral: (total: string) => `Total estimado de todo: ${total}`,
     personasN: (n: number) => (n === 1 ? '1 persona' : `${n} personas`),
     algunaNoDisponible: 'Alguno de los alojamientos no está disponible para esas fechas. Cambiá las fechas, o volvé para quitarlo o elegir otro.',
-    errorParcial: 'Se enviaron solo algunos de los alojamientos. Para no duplicar nada, escribinos por WhatsApp y lo completamos juntos.',
+    errorParcial: (codigo: string, creadas: number, total: number) =>
+      `Se enviaron solo ${creadas} de ${total} alojamientos (código ${codigo}). Para no duplicar nada, no vuelvas a enviar: escribinos por WhatsApp con este código y lo completamos juntos.`,
     capacidadMaxima: (n: number) => `Capacidad máxima: ${n}`,
     sinOpciones: 'No encontramos opciones para esas fechas o esa cantidad de personas. Probá con otras fechas',
     sinOpcionesWa: { antes: ', o ', enlace: 'escribinos por WhatsApp', despues: ' y lo vemos juntos' },
@@ -256,7 +257,8 @@ const en: Textos = {
     totalGeneral: (total) => `Estimated total for everything: ${total}`,
     personasN: (n) => (n === 1 ? '1 person' : `${n} people`),
     algunaNoDisponible: 'One of your stays is not available for those dates. Change the dates, or go back to remove it or pick another one.',
-    errorParcial: 'Only some of your stays were sent. To avoid duplicates, message us on WhatsApp and we will finish it together.',
+    errorParcial: (codigo: string, creadas: number, total: number) =>
+      `Only ${creadas} of ${total} stays were sent (code ${codigo}). To avoid duplicates, do not submit again: message us on WhatsApp with this code and we will finish it together.`,
     capacidadMaxima: (n) => `Maximum capacity: ${n}`,
     sinOpciones: 'We found no options for those dates or that number of people. Try other dates',
     sinOpcionesWa: { antes: ', or ', enlace: 'message us on WhatsApp', despues: ' and we’ll work it out together' },
@@ -412,7 +414,8 @@ const pt: Textos = {
     totalGeneral: (total) => `Total estimado de tudo: ${total}`,
     personasN: (n) => (n === 1 ? '1 pessoa' : `${n} pessoas`),
     algunaNoDisponible: 'Uma das hospedagens não está disponível nessas datas. Mude as datas, ou volte para removê-la ou escolher outra.',
-    errorParcial: 'Só algumas das hospedagens foram enviadas. Para não duplicar nada, escreva para nós no WhatsApp e completamos juntos.',
+    errorParcial: (codigo: string, creadas: number, total: number) =>
+      `Só ${creadas} de ${total} hospedagens foram enviadas (código ${codigo}). Para não duplicar nada, não envie de novo: escreva para nós no WhatsApp com este código e completamos juntos.`,
     capacidadMaxima: (n) => `Capacidade máxima: ${n}`,
     sinOpciones: 'Não encontramos opções para essas datas ou esse número de pessoas. Tente outras datas',
     sinOpcionesWa: { antes: ' ou ', enlace: 'fale conosco pelo WhatsApp', despues: ' e vemos juntos' },

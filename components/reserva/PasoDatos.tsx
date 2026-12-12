@@ -29,6 +29,8 @@ export function PasoDatos() {
   const [errorEnvio, setErrorEnvio] = useState<ErrorEnvio>(null);
   /** Minutos de espera aproximados (cabecera Retry-After del 429), si vino. */
   const [minutosEspera, setMinutosEspera] = useState<number | null>(null);
+  /** Datos del fallo parcial: con esto el envío queda bloqueado para no duplicar entradas. */
+  const [parcial, setParcial] = useState<{ solicitud: string; creadas: number; total: number } | null>(null);
   const [erroresServidor, setErroresServidor] = useState<Record<string, string>>({});
 
   const set = (campo: keyof Datos) => (valor: string) => {
@@ -39,6 +41,7 @@ export function PasoDatos() {
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
+    if (parcial) return;
     v.marcarIntento();
     if (!v.esValido) {
       if (v.primerError) document.getElementById(`dat-${v.primerError}`)?.focus();
@@ -58,7 +61,13 @@ export function PasoDatos() {
           idioma,
         }),
       });
-      const json = (await res.json().catch(() => ({}))) as { codigo?: string; errores?: Record<string, string> };
+      const json = (await res.json().catch(() => ({}))) as {
+        codigo?: string;
+        errores?: Record<string, string>;
+        solicitud?: string;
+        creadas?: number;
+        total?: number;
+      };
       if (res.ok) {
         dispatch({ tipo: 'ir', paso: 4 });
         return;
@@ -80,8 +89,17 @@ export function PasoDatos() {
         setErrorEnvio('BODY_DEMASIADO_GRANDE');
         return;
       }
+      if (json.codigo === 'CMS_ERROR_PARCIAL') {
+        setParcial({
+          solicitud: json.solicitud ?? '',
+          creadas: json.creadas ?? 0,
+          total: json.total ?? s.lineas.length,
+        });
+        setErrorEnvio('CMS_ERROR_PARCIAL');
+        return;
+      }
       setErrorEnvio(
-        json.codigo === 'CMS_NO_CONECTADO' ? 'CMS_NO_CONECTADO' : json.codigo === 'CMS_ERROR_PARCIAL' ? 'CMS_ERROR_PARCIAL' : 'CMS_ERROR',
+        json.codigo === 'CMS_NO_CONECTADO' ? 'CMS_NO_CONECTADO' : 'CMS_ERROR',
       );
     } catch {
       setErrorEnvio('RED');
@@ -90,7 +108,7 @@ export function PasoDatos() {
     }
   }
 
-  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, d, config.alojamientos, idioma));
+  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, d, config.alojamientos, idioma, parcial?.solicitud || undefined));
 
   return (
     <form onSubmit={enviar} noValidate aria-busy={enviando} className="space-y-6">
@@ -124,8 +142,8 @@ export function PasoDatos() {
                 ? T.errorIntentos(minutosEspera)
                 : errorEnvio === 'BODY_DEMASIADO_GRANDE'
                   ? T.errorLargo
-                  : errorEnvio === 'CMS_ERROR_PARCIAL'
-                    ? T.errorParcial
+                  : errorEnvio === 'CMS_ERROR_PARCIAL' && parcial
+                    ? T.errorParcial(parcial.solicitud, parcial.creadas, parcial.total)
                     : T.errorEnvio}
           </p>
           {wa ? (
@@ -140,7 +158,7 @@ export function PasoDatos() {
         <button type="button" onClick={() => dispatch({ tipo: 'ir', paso: 2 })} className="boton boton-secundario text-eucalipto">
           {T.volverOpciones}
         </button>
-        <button type="submit" disabled={enviando} className="boton boton-primario">
+        <button type="submit" disabled={enviando || parcial !== null} className="boton boton-primario">
           {enviando ? <><Spinner /> {T.enviando}</> : T.enviar}
         </button>
       </div>

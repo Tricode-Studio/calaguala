@@ -5,7 +5,7 @@ import type { Alojamiento } from '@/lib/types';
 import type { Datos, Seleccion } from './FlujoReservaContext';
 
 /** Texto para WhatsApp: seguimiento o respaldo si el envío falla. */
-export function mensajeSolicitud(sel: Seleccion, datos: Datos, alojamientos: Alojamiento[], idioma: Idioma): string {
+export function mensajeSolicitud(sel: Seleccion, datos: Datos, alojamientos: Alojamiento[], idioma: Idioma, codigo?: string): string {
   const T = textos(idioma).reserva.mensaje;
   const items = sel.lineas.map((l) => ({
     nombre: alojamientos.find((a) => a.id === l.tipoAlojamientoId)?.nombre ?? T.aDefinir,
@@ -21,6 +21,7 @@ export function mensajeSolicitud(sel: Seleccion, datos: Datos, alojamientos: Alo
     `• ${T.personas}: ${totalPersonas || '-'}`,
     datos.nombre ? `• ${T.nombre}: ${datos.nombre}` : null,
     datos.comentarios ? `• ${T.comentarios}: ${datos.comentarios}` : null,
+    codigo ? `• ${codigo}` : null,
     MARCA_IDIOMA[idioma],
   ]
     .filter(Boolean)

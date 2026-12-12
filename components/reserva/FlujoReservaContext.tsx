@@ -98,8 +98,12 @@ export function FlujoReservaProvider({
   children: ReactNode;
 }) {
   // Si viene de una tarjeta con un tipo elegido, las personas arrancan a su medida (máx. 2).
+  // Las parcelas ('carpa') arrancan con su capacidad exacta: con menos personas la lista
+  // mostraría otra parcela y el paso de selección des-elegiría la ficha preseleccionada.
   const inicial = config.alojamientos.find((a) => a.id === tipoInicialId);
-  const personasIniciales = inicial ? String(Math.max(1, Math.min(2, inicial.capacidad))) : '2';
+  const personasIniciales = inicial
+    ? String(Math.max(1, inicial.tipo === 'carpa' ? inicial.capacidad : Math.min(2, inicial.capacidad)))
+    : '2';
   const [estado, dispatch] = useReducer(reducer, {
     paso: 1,
     seleccion: {

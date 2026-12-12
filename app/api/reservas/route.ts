@@ -7,12 +7,13 @@ import { erroresPorCampo, schemas } from '@/lib/schemas';
 import type { SolicitudReserva } from '@/lib/types';
 
 const MAX_BODY_BYTES = 16 * 1024;
-const LIMITE_POR_VENTANA = 5;
+/** Máximo de ENTRADAS (alojamientos) por IP en la ventana. */
+const LIMITE_POR_VENTANA = 12;
 const VENTANA_MS = 10 * 60 * 1000;
 const MAX_IPS = 5000;
 
 /**
- * Límite por IP en memoria (5 intentos cada 10 min). BEST EFFORT: en serverless
+ * Límite por IP en memoria (12 alojamientos cada 10 min; cada alojamiento de una solicitud cuenta como una entrada). BEST EFFORT: en serverless
  * cada instancia tiene su propio mapa y se reinicia en frío, así que no es un
  * tope duro; frena ráfagas simples. Para algo estricto hace falta un store
  * compartido. La IP sale de `x-real-ip`, fiable en Vercel o detrás de un proxy
@@ -24,18 +25,18 @@ const MAX_IPS = 5000;
  */
 const intentos = new Map<string, number[]>();
 
-/** Consulta sin registrar: ¿esta IP ya agotó su cupo en la ventana? */
-function excedeLimite(ip: string): boolean {
+/** Consulta sin registrar: ¿las entradas ya registradas más `peso` superarían el cupo de la ventana? */
+function excedeLimite(ip: string, peso: number): boolean {
   const ahora = Date.now();
   const recientes = (intentos.get(ip) ?? []).filter((t) => ahora - t < VENTANA_MS);
-  return recientes.length >= LIMITE_POR_VENTANA;
+  return recientes.length + peso > LIMITE_POR_VENTANA;
 }
 
-/** Registra un intento que cuenta para el cupo. */
-function registrarIntento(ip: string) {
+/** Registra `peso` entradas (una marca por alojamiento) que cuentan para el cupo. */
+function registrarIntento(ip: string, peso: number) {
   const ahora = Date.now();
   const recientes = (intentos.get(ip) ?? []).filter((t) => ahora - t < VENTANA_MS);
-  recientes.push(ahora);
+  for (let i = 0; i < peso; i++) recientes.push(ahora);
   intentos.delete(ip); // reinsertar: el Map queda ordenado de más antigua a más reciente
   intentos.set(ip, recientes);
   if (intentos.size > MAX_IPS) {
@@ -84,6 +85,13 @@ async function leerBody(req: NextRequest): Promise<string | null> {
   return new TextDecoder().decode(todo);
 }
 
+function respuestaLimite() {
+  return NextResponse.json(
+    { codigo: 'DEMASIADAS_SOLICITUDES' },
+    { status: 429, headers: { 'Retry-After': String(VENTANA_MS / 1000) } },
+  );
+}
+
 /** Endpoint propio → Tricode CMS (módulo BOOKINGS). Nunca a un backend ad-hoc. */
 export async function POST(req: NextRequest) {
   const declarado = Number(req.headers.get('content-length'));
@@ -91,12 +99,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ codigo: 'BODY_DEMASIADO_GRANDE' }, { status: 413 });
   }
   const ip = ipDe(req);
-  if (excedeLimite(ip)) {
-    return NextResponse.json(
-      { codigo: 'DEMASIADAS_SOLICITUDES' },
-      { status: 429, headers: { 'Retry-After': String(VENTANA_MS / 1000) } },
-    );
-  }
+  if (excedeLimite(ip, 1)) return respuestaLimite();
 
   const crudo = await leerBody(req);
   if (crudo === null) {
@@ -118,7 +121,7 @@ export async function POST(req: NextRequest) {
   // SÍ cuenta para el límite: así un bot que lo llena no puede insistir sin
   // tope, y a un humano no le afecta porque nunca lo completa.
   if (typeof body.sitioWeb === 'string' && body.sitioWeb.trim() !== '') {
-    registrarIntento(ip);
+    registrarIntento(ip, 1);
     return NextResponse.json({ ok: true });
   }
 
@@ -151,8 +154,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ codigo: 'VALIDACION', errores }, { status: 400 });
   }
 
-  // Recién acá cuenta el intento: los errores de validación no consumen cupo.
-  registrarIntento(ip);
+  // Con el peso real (una entrada por alojamiento) se vuelve a chequear el cupo.
+  if (excedeLimite(ip, lineas.length)) return respuestaLimite();
+  // Recién acá cuentan las entradas: los errores de validación no consumen cupo.
+  registrarIntento(ip, lineas.length);
 
   // Cada alojamiento pedido entra al CMS como una solicitud propia (así se confirma
   // y descuenta cupo uno por uno). Si son varios comparten un código en los comentarios.
@@ -178,12 +183,18 @@ export async function POST(req: NextRequest) {
       await crearSolicitudCms(solicitud);
       creadas++;
     }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json(codigo ? { ok: true, solicitud: codigo } : { ok: true });
   } catch (err) {
     if (err instanceof CmsNoConectadoError && creadas === 0) {
       return NextResponse.json({ codigo: 'CMS_NO_CONECTADO' }, { status: 503 });
     }
     console.error(`[reservas] error al crear solicitud (${creadas} de ${lineas.length} creadas${codigo ? `, ${codigo}` : ''}):`, err);
-    return NextResponse.json({ codigo: creadas > 0 ? 'CMS_ERROR_PARCIAL' : 'CMS_ERROR' }, { status: 502 });
+    if (creadas > 0) {
+      return NextResponse.json(
+        { codigo: 'CMS_ERROR_PARCIAL', solicitud: codigo, creadas, total: lineas.length },
+        { status: 502 },
+      );
+    }
+    return NextResponse.json({ codigo: 'CMS_ERROR' }, { status: 502 });
   }
 }
