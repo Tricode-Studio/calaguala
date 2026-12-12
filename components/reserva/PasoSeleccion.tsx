@@ -1,7 +1,7 @@
 'use client';
 
 import { useIdioma, useTextos } from '@/lib/i18n/contexto';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { hoyISO, sumarDias } from '@/lib/fechas';
 import { MAX_PERSONAS, schemas } from '@/lib/schemas';
 import type { RespuestaDisponibilidad } from '@/lib/types';
@@ -23,6 +23,22 @@ export function PasoSeleccion() {
 
   const set = (campo: keyof typeof s) => (valor: string) => dispatch({ tipo: 'seleccion', campo, valor });
   const personas = Number(s.cantidadPersonas) || 0;
+
+  // De la parcela se muestra solo la ficha del tamaño del grupo (la más chica que alcance),
+  // porque hay una ficha por cantidad de personas. Si ninguna alcanza, se muestran todas
+  // con el aviso de que no alcanzan. Glamping y demás tipos no se filtran.
+  const carpas = config.alojamientos.filter((a) => a.tipo === 'carpa');
+  const capCarpa = Math.min(...carpas.filter((a) => a.capacidad >= personas).map((a) => a.capacidad));
+  const visibles = config.alojamientos.filter(
+    (a) => a.tipo !== 'carpa' || personas < 1 || !Number.isFinite(capCarpa) || a.capacidad === capCarpa,
+  );
+
+  // Si al cambiar la cantidad de personas se oculta la opción elegida, se des-elige.
+  useEffect(() => {
+    if (s.tipoAlojamientoId && !visibles.some((a) => a.id === s.tipoAlojamientoId)) {
+      dispatch({ tipo: 'seleccion', campo: 'tipoAlojamientoId', valor: '' });
+    }
+  }, [s.tipoAlojamientoId, visibles, dispatch]);
 
   async function consultar(e: FormEvent) {
     e.preventDefault();
@@ -79,7 +95,7 @@ export function PasoSeleccion() {
       <fieldset aria-describedby={v.errorDe('tipoAlojamientoId') ? 'sel-tipo-error' : undefined}>
         <legend className="mb-2 font-semibold text-eucalipto">{T.tipo}</legend>
         <div className="grid gap-3 sm:grid-cols-3">
-          {config.alojamientos.map((a) => {
+          {visibles.map((a) => {
             const noEntra = personas > a.capacidad;
             return (
               <label key={a.id}
