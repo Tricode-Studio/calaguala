@@ -13,8 +13,14 @@ export function PasoConfirmacion() {
   const T = useTextos().reserva;
   const { estado, config } = useFlujoReserva();
   const { seleccion: s, datos: d } = estado;
-  const aloj = config.alojamientos.find((a) => a.id === s.tipoAlojamientoId);
-  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, d, aloj, idioma));
+  const items = s.lineas.map((l) => {
+    const a = config.alojamientos.find((x) => x.id === l.tipoAlojamientoId);
+    const personas = Number(l.cantidadPersonas) || 0;
+    // Si la cantidad coincide con la del alojamiento («· 2 personas») no se repite.
+    return { nombre: a?.nombre ?? '', personas, repetir: !a || a.capacidad !== personas };
+  });
+  const personasTotal = items.reduce((suma, i) => suma + i.personas, 0);
+  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, d, config.alojamientos, idioma));
 
   return (
     <div className="space-y-7">
@@ -29,10 +35,19 @@ export function PasoConfirmacion() {
       </div>
 
       <dl className="grid gap-x-8 gap-y-3 rounded-[var(--radius-control)] bg-arena px-5 py-5 sm:grid-cols-2">
-        <div><dt className="text-paso text-tinta-suave">{T.alojamiento}</dt><dd className="font-semibold">{aloj?.nombre}</dd></div>
-        <div><dt className="text-paso text-tinta-suave">{T.huespedesResumen}</dt><dd className="font-semibold">{d.cantidadPersonas}</dd></div>
+        <div className="sm:col-span-2">
+          <dt className="text-paso text-tinta-suave">{T.alojamiento}</dt>
+          <dd className="font-semibold">
+            {items.length > 1 ? (
+              <ul className="space-y-0.5">
+                {items.map((i, k) => <li key={k}>{i.nombre}{i.repetir ? ` · ${T.personasN(i.personas)}` : ''}</li>)}
+              </ul>
+            ) : items[0]?.nombre}
+          </dd>
+        </div>
         <div><dt className="text-paso text-tinta-suave">{T.llegada}</dt><dd className="font-semibold">{formatoLargo(s.fechaLlegada, idioma)}</dd></div>
         <div><dt className="text-paso text-tinta-suave">{T.salida}</dt><dd className="font-semibold">{formatoLargo(s.fechaSalida, idioma)}</dd></div>
+        <div><dt className="text-paso text-tinta-suave">{T.huespedesResumen}</dt><dd className="font-semibold">{personasTotal}</dd></div>
       </dl>
 
       <div className="flex flex-col gap-3 sm:flex-row">

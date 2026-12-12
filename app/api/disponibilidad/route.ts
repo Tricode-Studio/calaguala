@@ -7,16 +7,24 @@ import type { EstadoDisponibilidad, OpcionDisponibilidad, RespuestaDisponibilida
  * Proxy server-side de disponibilidad. La lógica de negocio no llega al cliente.
  *
  * Disponible = cupos del alojamiento − estadías CONFIRMADAS en el CMS que se
- * solapan con las fechas pedidas. Sin conexión con el CMS no inventa nada:
+ * solapan con las fechas pedidas. Si se piden varios alojamientos del mismo tipo,
+ * tienen que quedar tantos cupos libres como alojamientos pedidos. Sin conexión con el CMS no inventa nada:
  * marca todo como "a-confirmar" (salvo lo que no entra por capacidad).
  */
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
+  // `lineas=idAlojamiento:personas,idAlojamiento:personas` (uno por cada alojamiento pedido).
+  const lineasPedidas = (q.get('lineas') ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((par) => {
+      const i = par.lastIndexOf(':');
+      return i < 0 ? { tipoAlojamientoId: par, cantidadPersonas: '' } : { tipoAlojamientoId: par.slice(0, i), cantidadPersonas: par.slice(i + 1) };
+    });
   const parsed = schemas('es').seleccionSchema.safeParse({
     fechaLlegada: q.get('fechaLlegada') ?? '',
     fechaSalida: q.get('fechaSalida') ?? '',
-    cantidadPersonas: q.get('cantidadPersonas') ?? '',
-    tipoAlojamientoId: q.get('tipoAlojamientoId') ?? '',
+    lineas: lineasPedidas,
   });
   if (!parsed.success) {
     return NextResponse.json({ errores: erroresPorCampo(parsed.error) }, { status: 400 });
@@ -35,14 +43,19 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const opciones: OpcionDisponibilidad[] = alojamientos.map((a) => {
+  // Cuántos alojamientos del mismo tipo se piden: hacen falta tantos cupos libres.
+  const pedidos = new Map<string, number>();
+  for (const l of sel.lineas) pedidos.set(l.tipoAlojamientoId, (pedidos.get(l.tipoAlojamientoId) ?? 0) + 1);
+
+  const lineas: OpcionDisponibilidad[] = sel.lineas.map((l) => {
+    const a = alojamientos.find((x) => x.id === l.tipoAlojamientoId);
     let estado: EstadoDisponibilidad;
-    if (a.capacidad < sel.cantidadPersonas) estado = 'no-disponible';
+    if (!a || a.capacidad < l.cantidadPersonas) estado = 'no-disponible';
     else if (!estadias) estado = 'a-confirmar';
-    else estado = cuposLibres(a, estadias) > 0 ? 'disponible' : 'no-disponible';
-    return { tipoAlojamientoId: a.id, estado };
+    else estado = cuposLibres(a, estadias) >= (pedidos.get(a.id) ?? 1) ? 'disponible' : 'no-disponible';
+    return { tipoAlojamientoId: l.tipoAlojamientoId, cantidadPersonas: l.cantidadPersonas, estado };
   });
 
-  const body: RespuestaDisponibilidad = { opciones, origen: estadias ? 'cms' : 'local' };
+  const body: RespuestaDisponibilidad = { lineas, origen: estadias ? 'cms' : 'local' };
   return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
 }

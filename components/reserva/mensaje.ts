@@ -5,14 +5,20 @@ import type { Alojamiento } from '@/lib/types';
 import type { Datos, Seleccion } from './FlujoReservaContext';
 
 /** Texto para WhatsApp: seguimiento o respaldo si el envío falla. */
-export function mensajeSolicitud(sel: Seleccion, datos: Datos, aloj: Alojamiento | undefined, idioma: Idioma): string {
+export function mensajeSolicitud(sel: Seleccion, datos: Datos, alojamientos: Alojamiento[], idioma: Idioma): string {
   const T = textos(idioma).reserva.mensaje;
+  const items = sel.lineas.map((l) => ({
+    nombre: alojamientos.find((a) => a.id === l.tipoAlojamientoId)?.nombre ?? T.aDefinir,
+    personas: Number(l.cantidadPersonas) || 0,
+  }));
+  const varios = items.length > 1;
+  const totalPersonas = items.reduce((suma, i) => suma + i.personas, 0);
   return [
     T.saludo,
-    `• ${aloj?.nombre ?? T.aDefinir}`,
+    ...items.map((i) => (varios ? `• ${i.nombre} (${T.personas}: ${i.personas || '-'})` : `• ${i.nombre}`)),
     `• ${T.llegada}: ${sel.fechaLlegada ? formatoLargo(sel.fechaLlegada, idioma) : '-'}`,
     `• ${T.salida}: ${sel.fechaSalida ? formatoLargo(sel.fechaSalida, idioma) : '-'}`,
-    `• ${T.personas}: ${datos.cantidadPersonas || sel.cantidadPersonas}`,
+    `• ${T.personas}: ${totalPersonas || '-'}`,
     datos.nombre ? `• ${T.nombre}: ${datos.nombre}` : null,
     datos.comentarios ? `• ${T.comentarios}: ${datos.comentarios}` : null,
     MARCA_IDIOMA[idioma],

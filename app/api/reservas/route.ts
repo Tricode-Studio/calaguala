@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { CmsNoConectadoError, crearSolicitudCms, getAlojamientosParaReserva } from '@/lib/cms';
 import { esIdioma, MARCA_IDIOMA } from '@/lib/i18n/idioma';
 import { textos } from '@/lib/i18n/textos';
@@ -139,32 +139,51 @@ export async function POST(req: NextRequest) {
   if (origen !== 'cms') {
     return NextResponse.json({ codigo: 'CMS_NO_CONECTADO' }, { status: 503 });
   }
-  const alojamiento = alojamientos.find((a) => a.id === parsed.data.tipoAlojamientoId);
-  if (!alojamiento) {
-    return NextResponse.json(
-      { codigo: 'VALIDACION', errores: { tipoAlojamientoId: textos(idioma).validacion.noDisponible } },
-      { status: 400 },
-    );
+  const { lineas, ...resto } = parsed.data;
+  const msg = textos(idioma).validacion;
+  const errores: Record<string, string> = {};
+  lineas.forEach((l, i) => {
+    const a = alojamientos.find((x) => x.id === l.tipoAlojamientoId);
+    if (!a) errores[`lineas.${i}.tipoAlojamientoId`] = msg.noDisponible;
+    else if (l.cantidadPersonas > a.capacidad) errores[`lineas.${i}.cantidadPersonas`] = msg.capacidad(a.nombre, a.capacidad);
+  });
+  if (Object.keys(errores).length) {
+    return NextResponse.json({ codigo: 'VALIDACION', errores }, { status: 400 });
   }
 
   // Recién acá cuenta el intento: los errores de validación no consumen cupo.
   registrarIntento(ip);
 
-  const solicitud: SolicitudReserva = {
-    ...parsed.data,
-    // La marca le avisa al equipo en qué idioma contestar.
-    comentarios:
-      [MARCA_IDIOMA[idioma], parsed.data.comentarios].filter(Boolean).join(' ') || undefined,
-  };
-
+  // Cada alojamiento pedido entra al CMS como una solicitud propia (así se confirma
+  // y descuenta cupo uno por uno). Si son varios comparten un código en los comentarios.
+  const varios = lineas.length > 1;
+  const codigo = varios ? `SOL-${randomBytes(3).toString('hex').toUpperCase()}` : null;
+  let creadas = 0;
   try {
-    await crearSolicitudCms(solicitud);
+    for (const [i, l] of lineas.entries()) {
+      const solicitud: SolicitudReserva = {
+        ...resto,
+        tipoAlojamientoId: l.tipoAlojamientoId,
+        cantidadPersonas: l.cantidadPersonas,
+        // La marca le avisa al equipo en qué idioma contestar.
+        comentarios:
+          [
+            MARCA_IDIOMA[idioma],
+            codigo ? `[Solicitud de ${lineas.length} alojamientos · código ${codigo} · ${i + 1} de ${lineas.length}]` : null,
+            resto.comentarios,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined,
+      };
+      await crearSolicitudCms(solicitud);
+      creadas++;
+    }
     return NextResponse.json({ ok: true });
   } catch (err) {
-    if (err instanceof CmsNoConectadoError) {
+    if (err instanceof CmsNoConectadoError && creadas === 0) {
       return NextResponse.json({ codigo: 'CMS_NO_CONECTADO' }, { status: 503 });
     }
-    console.error('[reservas] error al crear solicitud:', err);
-    return NextResponse.json({ codigo: 'CMS_ERROR' }, { status: 502 });
+    console.error(`[reservas] error al crear solicitud (${creadas} de ${lineas.length} creadas${codigo ? `, ${codigo}` : ''}):`, err);
+    return NextResponse.json({ codigo: creadas > 0 ? 'CMS_ERROR_PARCIAL' : 'CMS_ERROR' }, { status: 502 });
   }
 }

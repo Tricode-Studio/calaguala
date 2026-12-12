@@ -1,8 +1,7 @@
 'use client';
 
 import { useIdioma, useTextos } from '@/lib/i18n/contexto';
-import { textos } from '@/lib/i18n/textos';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { schemas } from '@/lib/schemas';
 import { linkWhatsApp } from '@/lib/whatsapp';
 import { Campo } from './Campo';
@@ -14,6 +13,7 @@ import { useValidacion } from './useValidacion';
 type ErrorEnvio =
   | 'CMS_NO_CONECTADO'
   | 'CMS_ERROR'
+  | 'CMS_ERROR_PARCIAL'
   | 'DEMASIADAS_SOLICITUDES'
   | 'BODY_DEMASIADO_GRANDE'
   | 'RED'
@@ -24,18 +24,7 @@ export function PasoDatos() {
   const T = useTextos().reserva;
   const { estado, dispatch, config } = useFlujoReserva();
   const { datos: d, seleccion: s } = estado;
-  const alojamiento = config.alojamientos.find((a) => a.id === s.tipoAlojamientoId);
-
-  // Schema con la capacidad del alojamiento elegido
-  const schema = useMemo(
-    () =>
-      schemas(idioma).datosHuespedSchema.refine((x) => !alojamiento || x.cantidadPersonas <= alojamiento.capacidad, {
-        path: ['cantidadPersonas'],
-        message: textos(idioma).validacion.capacidad(alojamiento?.nombre ?? '', alojamiento?.capacidad ?? 0),
-      }),
-    [alojamiento, idioma],
-  );
-  const v = useValidacion(schema, d);
+  const v = useValidacion(schemas(idioma).datosHuespedSchema, d);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<ErrorEnvio>(null);
   /** Minutos de espera aproximados (cabecera Retry-After del 429), si vino. */
@@ -61,7 +50,13 @@ export function PasoDatos() {
       const res = await fetch('/api/reservas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...s, ...d, idioma }),
+        body: JSON.stringify({
+          fechaLlegada: s.fechaLlegada,
+          fechaSalida: s.fechaSalida,
+          lineas: s.lineas.map((l) => ({ tipoAlojamientoId: l.tipoAlojamientoId, cantidadPersonas: l.cantidadPersonas })),
+          ...d,
+          idioma,
+        }),
       });
       const json = (await res.json().catch(() => ({}))) as { codigo?: string; errores?: Record<string, string> };
       if (res.ok) {
@@ -70,7 +65,7 @@ export function PasoDatos() {
       }
       if (json.codigo === 'VALIDACION' && json.errores) {
         setErroresServidor(json.errores);
-        if (json.errores.fechaLlegada || json.errores.fechaSalida || json.errores.tipoAlojamientoId) {
+        if (Object.keys(json.errores).some((k) => k.startsWith('fecha') || k.startsWith('lineas'))) {
           dispatch({ tipo: 'ir', paso: 1 });
         }
         return;
@@ -85,7 +80,9 @@ export function PasoDatos() {
         setErrorEnvio('BODY_DEMASIADO_GRANDE');
         return;
       }
-      setErrorEnvio(json.codigo === 'CMS_NO_CONECTADO' ? 'CMS_NO_CONECTADO' : 'CMS_ERROR');
+      setErrorEnvio(
+        json.codigo === 'CMS_NO_CONECTADO' ? 'CMS_NO_CONECTADO' : json.codigo === 'CMS_ERROR_PARCIAL' ? 'CMS_ERROR_PARCIAL' : 'CMS_ERROR',
+      );
     } catch {
       setErrorEnvio('RED');
     } finally {
@@ -93,7 +90,7 @@ export function PasoDatos() {
     }
   }
 
-  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, d, alojamiento, idioma));
+  const wa = linkWhatsApp(config.whatsapp, mensajeSolicitud(s, d, config.alojamientos, idioma));
 
   return (
     <form onSubmit={enviar} noValidate aria-busy={enviando} className="space-y-6">
@@ -108,9 +105,6 @@ export function PasoDatos() {
           {(p) => <input {...p} type="tel" inputMode="tel" autoComplete="tel" className="campo" value={d.whatsapp} onChange={(e) => set('whatsapp')(e.target.value)} onBlur={() => v.tocar('whatsapp')} />}
         </Campo>
       </div>
-      <Campo id="dat-cantidadPersonas" label={T.huespedes} error={err('cantidadPersonas')}>
-        {(p) => <input {...p} type="number" inputMode="numeric" min={1} className="campo w-28" value={d.cantidadPersonas} onChange={(e) => set('cantidadPersonas')(e.target.value)} onBlur={() => v.tocar('cantidadPersonas')} />}
-      </Campo>
       <Campo id="dat-comentarios" label={T.comentarios} opcional error={err('comentarios')}>
         {(p) => <textarea {...p} rows={4} className="campo" value={d.comentarios} onChange={(e) => set('comentarios')(e.target.value)} onBlur={() => v.tocar('comentarios')} />}
       </Campo>
@@ -130,7 +124,9 @@ export function PasoDatos() {
                 ? T.errorIntentos(minutosEspera)
                 : errorEnvio === 'BODY_DEMASIADO_GRANDE'
                   ? T.errorLargo
-                  : T.errorEnvio}
+                  : errorEnvio === 'CMS_ERROR_PARCIAL'
+                    ? T.errorParcial
+                    : T.errorEnvio}
           </p>
           {wa ? (
             <a href={wa} target="_blank" rel="noopener noreferrer" className="boton boton-secundario text-[#7d261d]">

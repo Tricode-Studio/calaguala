@@ -195,13 +195,19 @@ export interface SolicitudReserva {
 
 export type EstadoDisponibilidad = 'disponible' | 'a-confirmar' | 'no-disponible';
 
-export interface OpcionDisponibilidad {
+/** Un alojamiento pedido dentro de una solicitud. */
+export interface LineaSolicitud {
   tipoAlojamientoId: string;
+  cantidadPersonas: number;
+}
+
+/** Disponibilidad de cada alojamiento pedido, en el mismo orden en que se pidieron. */
+export interface OpcionDisponibilidad extends LineaSolicitud {
   estado: EstadoDisponibilidad;
 }
 
 export interface RespuestaDisponibilidad {
-  opciones: OpcionDisponibilidad[];
+  lineas: OpcionDisponibilidad[];
   /** 'cms' = resultado real; 'local' = sin CMS, todo queda a confirmar. */
   origen: 'cms' | 'local';
 }

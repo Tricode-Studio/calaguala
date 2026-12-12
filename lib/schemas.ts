@@ -8,20 +8,27 @@ import { textos } from './i18n/textos';
 // ════════════════════════════════════════════════════════════════════════
 const fechaISO = /^\d{4}-\d{2}-\d{2}$/;
 export const MAX_PERSONAS = 8;
+/** Cuántos alojamientos se pueden pedir en una misma solicitud. */
+export const MAX_ALOJAMIENTOS = 6;
 
 /** Las mismas reglas con los mensajes en el idioma pedido. */
 function crearSchemas(idioma: Idioma) {
   const m = textos(idioma).validacion;
 
-  const seleccionBase = z.object({
-    fechaLlegada: z.string().regex(fechaISO, m.llegada),
-    fechaSalida: z.string().regex(fechaISO, m.salida),
+  /** Un alojamiento pedido: qué tipo y para cuántas personas. */
+  const lineaSchema = z.object({
     cantidadPersonas: z.coerce
       .number({ invalid_type_error: m.personasTipo })
       .int(m.personasEntero)
       .min(1, m.personasMin)
       .max(MAX_PERSONAS, m.personasMax(MAX_PERSONAS)),
     tipoAlojamientoId: z.string().min(1, m.alojamiento),
+  });
+
+  const seleccionBase = z.object({
+    fechaLlegada: z.string().regex(fechaISO, m.llegada),
+    fechaSalida: z.string().regex(fechaISO, m.salida),
+    lineas: z.array(lineaSchema).min(1, m.lineasMin).max(MAX_ALOJAMIENTOS, m.lineasMax(MAX_ALOJAMIENTOS)),
   });
 
   function validarFechas(d: { fechaLlegada: string; fechaSalida: string }, ctx: z.RefinementCtx) {
@@ -46,7 +53,6 @@ function crearSchemas(idioma: Idioma) {
       .string()
       .trim()
       .refine((v) => /^\+?[\d\s()-]+$/.test(v) && v.replace(/\D/g, '').length >= 8, { message: m.whatsapp }),
-    cantidadPersonas: seleccionBase.shape.cantidadPersonas,
     comentarios: z.string().trim().max(1000, m.comentarios).optional().or(z.literal('')),
   });
 
@@ -72,7 +78,8 @@ export type DatosHuespedInput = z.infer<Schemas['datosHuespedSchema']>;
 export function erroresPorCampo(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};
   for (const issue of error.issues) {
-    const campo = String(issue.path[0] ?? '_');
+    // Los campos anidados quedan como «lineas.0.tipoAlojamientoId».
+    const campo = issue.path.length ? issue.path.join('.') : '_';
     if (!out[campo]) out[campo] = issue.message;
   }
   return out;
