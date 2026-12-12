@@ -11,6 +11,13 @@
  *      funcionando).
  *   2. Crea «· 2 personas», «· 3 personas» y «· 4 personas» copiando descripción,
  *      fotos, características, qué incluye y cupos de la ficha actual.
+ *      OJO con los cupos: el sitio los cuenta POR FICHA (lib/cms.ts `cuposLibres`),
+ *      así que las 4 fichas ofrecen cada una los mismos N cupos de la MISMA parcela
+ *      física y se podría vender de más. Se copian igual (decisión tomada); el
+ *      script lo avisa en el dry-run y al cerrar --aplicar. Si hace falta, bajar
+ *      los cupos de las fichas de 2, 3 y 4 en el CMS.
+ *      La ficha de 2 personas toma el precio base de la «preciopareja» de la ficha
+ *      actual (si existe); las de 3 y 4 quedan sin precio.
  *      La de 2 personas se crea PUBLICADA (ya tiene precios para mostrar). La
  *      de 3 y la de 4 se crean como BORRADOR: no se ven en el sitio hasta que se
  *      carguen sus precios y se publiquen (con --publicar-todas salen publicadas).
@@ -23,12 +30,19 @@
  * Es idempotente: si lo corrés dos veces, la segunda no duplica nada.
  * Por defecto es DRY-RUN (no escribe nada).
  *
- *   $env:TRICODE_TOKEN="..."; node scripts/carpa-por-capacidad.mjs              (dry-run)
- *   $env:TRICODE_TOKEN="..."; node scripts/carpa-por-capacidad.mjs --aplicar    (aplica)
- *   node scripts/carpa-por-capacidad.mjs --desde-archivo estado.json            (dry-run offline)
+ * Token sin dejarlo en el historial de PowerShell (no lo escribas en la línea de comandos):
  *
- * `estado.json` tiene la forma { "alojamientos": [...], "tarifas": [...] } con
- * las entradas tal como las devuelve la API.
+ *   $t = Read-Host 'Token' -AsSecureString
+ *   $env:TRICODE_TOKEN = [System.Net.NetworkCredential]::new('', $t).Password
+ *   node scripts/carpa-por-capacidad.mjs              (dry-run)
+ *   node scripts/carpa-por-capacidad.mjs --aplicar    (aplica)
+ *   Remove-Item Env:TRICODE_TOKEN                     (al terminar)
+ *
+ *   node scripts/carpa-por-capacidad.mjs --desde-archivo estado.json   (dry-run offline)
+ *
+ * `estado.json` tiene la forma { "alojamientos": [...], "tarifas": [...] } (y,
+ * opcional, "unidades": [...]) con las entradas tal como las devuelve la API.
+ * Las variantes («unidades») de la ficha base NO se copian: solo se avisa.
  *
  * Opciones: --slug <espacio> (por defecto calaguala), --publicar-todas, --si
  * (no pregunta confirmación). Variables: TRICODE_TOKEN (obligatoria para
@@ -49,25 +63,57 @@ const GRUPOS = [2, 3, 4];
 const POR_PAGINA = 100;
 const MAX_PAGINAS = 50;
 
+// El CMS rechaza con 400 las claves que no están en el esquema de la colección.
+const CAMPOS_ALOJAMIENTO = [
+  'nombre', 'tipo', 'descripcion', 'capacidad', 'cupos', 'etiquetacapacidad', 'precio',
+  'preciopareja', 'preciounidad', 'caracteristicas', 'incluye', 'fotos', 'orden',
+];
+const CAMPOS_TARIFA = ['nombre', 'alojamiento', 'desde', 'hasta', 'precio', 'preciopareja'];
+
 const nombreDe = (n) => `${NOMBRE_BASE} · ${n} ${n === 1 ? 'persona' : 'personas'}`;
 const slugDe = (n) => `${BASE_SLUG}-${n}-${n === 1 ? 'persona' : 'personas'}`;
 const esNumero = (v) => typeof v === 'number' && Number.isFinite(v);
 const dataDe = (e) => e?.data ?? {};
+const soloCampos = (data, lista) => Object.fromEntries(Object.entries(data).filter(([k]) => lista.includes(k)));
+const sobrantes = (data, lista) => Object.keys(data).filter((k) => !lista.includes(k));
+
+/** Advertencia de cupos (la base se copia a las fichas nuevas). null si no aplica. */
+function advertenciaCupos(plan) {
+  const cupos = dataDe(plan.base).cupos;
+  if (!plan.pasos.some((p) => p.tipo === 'ficha-crear') || !esNumero(cupos)) return null;
+  return [
+    `ATENCIÓN con los cupos: la ficha base tiene ${cupos} cupos y se copian a las fichas nuevas.`,
+    `  El sitio cuenta los cupos por ficha (lib/cms.ts «cuposLibres»), así que las 4 fichas de parcela ofrecen`,
+    `  cada una ${cupos} cupos de la misma parcela física y se podría vender de más. Tu hermana confirma`,
+    `  cada solicitud a mano, pero hay que tenerlo presente. Si hace falta, bajá los cupos de las fichas`,
+    `  de 2, 3 y 4 personas en el CMS.`,
+  ].join('\n');
+}
 
 /**
  * Calcula qué hay que hacer a partir del estado actual. Función pura (sin red).
  * Devuelve { errores, pasos } donde cada paso describe una escritura.
  */
-export function planificar({ alojamientos, tarifas }, { publicarTodas = false } = {}) {
+export function planificar({ alojamientos, tarifas, unidades = [] }, { publicarTodas = false } = {}) {
   const errores = [];
   const pasos = [];
+  const avisos = [];
 
   const base =
     alojamientos.find((a) => a.slug === BASE_SLUG) ??
     alojamientos.find((a) => dataDe(a).tipo === 'carpa' && dataDe(a).capacidad === 1);
   if (!base) {
-    return { errores: [`No encuentro la ficha «${NOMBRE_BASE}» en Alojamientos (slug «${BASE_SLUG}»).`], pasos };
+    return { errores: [`No encuentro la ficha «${NOMBRE_BASE}» en Alojamientos (slug «${BASE_SLUG}»).`], pasos, avisos };
   }
+
+  const variantes = unidades.filter((u) => dataDe(u).alojamiento === base.id).length;
+  if (variantes > 0) {
+    avisos.push(`La ficha base tiene ${variantes} variantes que NO se copian a las fichas nuevas.`);
+  }
+  const avisarSobrantes = (titulo, data, lista) => {
+    const extra = sobrantes(data, lista);
+    if (extra.length) avisos.push(`«${titulo}»: el CMS no acepta las claves ${extra.map((k) => `«${k}»`).join(', ')}; no se envían.`);
+  };
 
   const tarifasBase = tarifas.filter((t) => dataDe(t).alojamiento === base.id);
   const porSlug = new Map(alojamientos.map((a) => [a.slug, a]));
@@ -79,7 +125,8 @@ export function planificar({ alojamientos, tarifas }, { publicarTodas = false } 
   const cambiaBase =
     base.title !== nombreDe(1) || dBase.nombre !== nombreDe(1) || dBase.capacidad !== 1 || 'preciopareja' in dBase;
   if (cambiaBase) {
-    pasos.push({ tipo: 'ficha-actualizar', id: base.id, titulo: nombreDe(1), data: base1, texto: `renombrar a «${nombreDe(1)}» (capacidad 1)` });
+    avisarSobrantes(nombreDe(1), base1, CAMPOS_ALOJAMIENTO);
+    pasos.push({ tipo: 'ficha-actualizar', id: base.id, titulo: nombreDe(1), data: soloCampos(base1, CAMPOS_ALOJAMIENTO), texto: `renombrar a «${nombreDe(1)}» (capacidad 1)` });
   }
 
   // 2, 3 y 4 personas: crear las que falten.
@@ -91,9 +138,20 @@ export function planificar({ alojamientos, tarifas }, { publicarTodas = false } 
       if (dataDe(ya).capacidad !== n) errores.push(`«${ya.title}» ya existe pero con capacidad ${dataDe(ya).capacidad}, no ${n}. Corregila en el CMS y volvé a correr.`);
       continue;
     }
-    const data = { ...dBase, nombre: nombreDe(n), capacidad: n, precio: null, orden: dBase.orden ?? 1 };
+    let precio = null;
+    let fuente = 'sin precio base';
+    if (n === 2 && dBase.preciopareja != null) {
+      if (esNumero(dBase.preciopareja)) {
+        precio = dBase.preciopareja;
+        fuente = `precio base $ ${precio} tomado del precio de pareja de la ficha base`;
+      } else {
+        errores.push(`La ficha base tiene un precio de pareja que no es un número: ${JSON.stringify(dBase.preciopareja)}.`);
+      }
+    }
+    const data = { ...dBase, nombre: nombreDe(n), capacidad: n, precio, orden: dBase.orden ?? 1 };
     delete data.preciopareja;
     delete data.etiquetacapacidad;
+    avisarSobrantes(nombreDe(n), data, CAMPOS_ALOJAMIENTO);
     const publicada = n === 2 || publicarTodas;
     fichas.set(n, { id: null, existente: false });
     pasos.push({
@@ -102,8 +160,8 @@ export function planificar({ alojamientos, tarifas }, { publicarTodas = false } 
       titulo: nombreDe(n),
       slug: slugDe(n),
       status: publicada ? 'PUBLISHED' : 'DRAFT',
-      data,
-      texto: `crear «${nombreDe(n)}» (capacidad ${n}, ${publicada ? 'publicada' : 'borrador: sin precios todavía'})`,
+      data: soloCampos(data, CAMPOS_ALOJAMIENTO),
+      texto: `crear «${nombreDe(n)}» (capacidad ${n}, ${publicada ? 'publicada' : 'borrador: sin precios todavía'}; ${n === 2 ? fuente : 'sin precio base'})`,
     });
   }
 
@@ -124,31 +182,33 @@ export function planificar({ alojamientos, tarifas }, { publicarTodas = false } 
         desde: d.desde,
         hasta: d.hasta,
         precio: d.preciopareja,
+        nombre: d.nombre ?? t.title,
         titulo: `${nombreDe(2)} · ${d.desde} a ${d.hasta}`,
         texto: `precio por fecha ${d.desde} → ${d.hasta} de «${nombreDe(2)}»: $ ${d.preciopareja} por noche (el de pareja)`,
       });
     }
     const limpia = { ...d };
     delete limpia.preciopareja;
+    avisarSobrantes(t.title ?? `${d.desde} a ${d.hasta}`, limpia, CAMPOS_TARIFA);
     pasos.push({
       tipo: 'tarifa-actualizar',
       id: t.id,
       desde: d.desde,
       hasta: d.hasta,
       titulo: t.title,
-      data: limpia,
+      data: soloCampos(limpia, CAMPOS_TARIFA),
       texto: `precio por fecha ${d.desde} → ${d.hasta} de «${nombreDe(1)}»: queda solo $ ${d.precio ?? '(vacío)'} (se le saca el precio de pareja)`,
     });
   }
 
-  return { errores, pasos, base, tarifasBase };
+  return { errores, pasos, avisos, base, tarifasBase };
 }
 
 // ── API ─────────────────────────────────────────────────────────────────────
 
 const listaDe = (j) => (Array.isArray(j) ? j : j?.items ?? j?.data ?? []);
 
-async function listar(base, token, slug, coleccion) {
+async function listar(base, token, slug, coleccion, { opcional = false } = {}) {
   const ruta = `/tenants/${encodeURIComponent(slug)}/content-types/${coleccion}/entries`;
   const todas = [];
   for (let page = 1; page <= MAX_PAGINAS; page++) {
@@ -157,6 +217,7 @@ async function listar(base, token, slug, coleccion) {
       lote = listaDe(await api(base, token, `${ruta}?pageSize=${POR_PAGINA}&page=${page}`));
     } catch (err) {
       if (err instanceof ErrorApi && err.message.includes('→ 404')) {
+        if (opcional) return [];
         throw new ErrorApi(`La API no encontró la colección «${coleccion}» (404). Revisá que el espacio «${slug}» la tenga.`);
       }
       throw err;
@@ -187,22 +248,29 @@ async function aplicarPasos(base, token, slug, plan, args) {
   const idDos = idsNuevos.get(2) ?? plan.idDosExistente;
 
   // 2) Precios por fecha de la ficha de 2 personas.
+  // Orden de escrituras: primero se CREA todo lo nuevo (fichas y tarifas de 2 personas) y
+  // recién después se LE SACA el precio de pareja a lo original (ficha base, y al final las
+  // tarifas base). Así, si se corta en el medio, nunca queda un precio de pareja perdido:
+  // el original sigue ahí hasta que su copia ya existe, y volver a correr completa lo que falte.
   for (const p of plan.pasos.filter((x) => x.tipo === 'tarifa-crear')) {
     if (!idDos) throw new ErrorApi('No tengo el id de la ficha de 2 personas. No se movió ningún precio.');
-    const data = { nombre: nombreDe(2), alojamiento: idDos, desde: p.desde, hasta: p.hasta, precio: p.precio };
-    const r = await api(base, token, rutaT, { metodo: 'POST', json: { title: nombreDe(2), status: 'PUBLISHED', data } });
+    const nombre = String(p.nombre ?? '').trim() || nombreDe(2);
+    const data = soloCampos({ nombre, alojamiento: idDos, desde: p.desde, hasta: p.hasta, precio: p.precio }, CAMPOS_TARIFA);
+    const r = await api(base, token, rutaT, { metodo: 'POST', json: { title: nombre, status: 'PUBLISHED', data } });
     creadas.push({ coleccion: 'tarifas', id: idDe(r), titulo: p.titulo });
     console.log(`  + precio ${p.desde} → ${p.hasta} para 2 personas: $ ${p.precio}`);
   }
 
-  // 3) Recién ahora, sacarle el precio de pareja a los originales y renombrar la ficha de 1 persona.
-  for (const p of plan.pasos.filter((x) => x.tipo === 'tarifa-actualizar')) {
-    await api(base, token, `${rutaT}/${p.id}`, { metodo: 'PATCH', json: { data: p.data } });
-    console.log(`  ~ precio ${p.desde} → ${p.hasta} de 1 persona: sin precio de pareja`);
-  }
+  // 3) Renombrar la ficha base y sacarle el precio de pareja (ya está copiado a la de 2).
   for (const p of plan.pasos.filter((x) => x.tipo === 'ficha-actualizar')) {
     await api(base, token, `${rutaA}/${p.id}`, { metodo: 'PATCH', json: { title: p.titulo, data: p.data } });
     console.log(`  ~ ficha renombrada a «${p.titulo}»`);
+  }
+
+  // 4) Por último, sacarle el precio de pareja a las tarifas base.
+  for (const p of plan.pasos.filter((x) => x.tipo === 'tarifa-actualizar')) {
+    await api(base, token, `${rutaT}/${p.id}`, { metodo: 'PATCH', json: { data: p.data } });
+    console.log(`  ~ precio ${p.desde} → ${p.hasta} de 1 persona: sin precio de pareja`);
   }
   return creadas;
 }
@@ -222,12 +290,13 @@ async function principal() {
   if (args['desde-archivo']) {
     if (args.aplicar) throw new ErrorApi('--desde-archivo solo sirve para dry-run.');
     estado = JSON.parse(readFileSync(args['desde-archivo'], 'utf8'));
-    estado = { alojamientos: estado.alojamientos ?? [], tarifas: estado.tarifas ?? [] };
+    estado = { alojamientos: estado.alojamientos ?? [], tarifas: estado.tarifas ?? [], unidades: estado.unidades ?? [] };
   } else {
     if (!token) throw new ErrorApi('Falta la variable de entorno TRICODE_TOKEN.');
     estado = {
       alojamientos: await listar(base, token, slug, 'alojamientos'),
       tarifas: await listar(base, token, slug, 'tarifas'),
+      unidades: await listar(base, token, slug, 'unidades', { opcional: true }),
     };
   }
 
@@ -242,6 +311,12 @@ async function principal() {
   }
   console.log('\nCambios:');
   resumir(plan);
+  if (plan.avisos?.length) {
+    console.log('\nAvisos:');
+    for (const a of plan.avisos) console.log(`  ! ${a}`);
+  }
+  const cupos = advertenciaCupos(plan);
+  if (cupos) console.log(`\n${cupos}`);
   if (!args.aplicar) {
     if (plan.pasos.some((p) => p.tipo === 'ficha-crear' && p.status === 'DRAFT')) {
       console.log('\nNota: las fichas de 3 y 4 personas quedan en borrador. Se publican desde el CMS cuando tengan sus precios.');
@@ -311,6 +386,7 @@ async function principal() {
   }
   console.log('\nListo y verificado. El sitio muestra los cambios en unos 5 minutos.');
   console.log('Falta cargar en «Precios por fecha» los precios de 3 y 4 personas (y publicar esas fichas).');
+  if (cupos) console.log(`\n${cupos}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
