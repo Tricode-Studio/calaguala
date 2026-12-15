@@ -33,5 +33,7 @@ export function ruta(href: string, idioma: Idioma): string {
 
 /** La misma página en otro idioma. */
 export function rutaEnIdioma(pathname: string, idioma: Idioma): string {
-  return ruta(pathname.replace(/^\/(en|pt)(?=\/|$)/, '') || '/', idioma);
+  const sinIdioma = pathname.replace(/^\/(en|pt)(?=\/|$)/, '');
+  // La portada prerenderizada puede llegar como «/index» (con o sin idioma): es la raíz.
+  return ruta(sinIdioma.replace(/^\/index\/?$/, '') || '/', idioma);
 }
